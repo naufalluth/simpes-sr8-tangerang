@@ -15,7 +15,7 @@ Platform ini dirancang sebagai **Core Data Hub** pengelolaan peserta didik secar
 | Dokumen | Deskripsi |
 | :--- | :--- |
 | [docs/PRD.md](docs/PRD.md) | Product Requirements Document **v2.0 (Hardened)** — visi Core Hub, North Star Metric, skala SR 8, 3 shift Wali Asuh, matriks otoritas, offline batch sync, geofencing, API integrasi, dan roadmap bertahap (Fase 1A/1B/2/3). |
-| [docs/USER_STORIES.md](docs/USER_STORIES.md) | Daftar lengkap **8 Epic, 39 User Stories**, prioritas MoSCoW, Acceptance Criteria (`Given/When/Then`), dan pemetaan backlog Fase 1A → Fase 3. |
+| [docs/USER_STORIES.md](docs/USER_STORIES.md) | Daftar lengkap **8 Epic, 42 User Stories**, prioritas MoSCoW, Acceptance Criteria (`Given/When/Then`), dan pemetaan backlog Fase 1A → Fase 3. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arsitektur **v2.0 (Hardened)** — *Offline-First Batch Sync*, *Partial Success*, Geofencing, tech stack serverless (Next.js + PWA + Drizzle + Supabase + Upstash), *Hub-and-Spoke API*, dan *Security Hardening Checklist*. |
 
 ## Status Proyek
