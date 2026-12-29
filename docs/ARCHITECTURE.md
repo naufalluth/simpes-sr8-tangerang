@@ -100,3 +100,57 @@ Untuk mendukung rasio **1 Wali Asuh : 8 siswa per shift (3 shift)** tanpa bentro
 - `care_groups` (`id`, `academic_year_id`, `name`, misal `Kelompok Asuh 01` s.d. `25`) — masing-masing menampung ~8 siswa lewat `student_enrollments.care_group_id`.
 - `care_group_shift_assignments` (`id`, `care_group_id`, `user_id`, `shift_code` [`SHIFT_1` | `SHIFT_2` | `SHIFT_3`], `effective_from`, `effective_to`).
 - Dengan struktur ini, satu kelompok berisi 8 siswa dapat memiliki 3 Wali Asuh berbeda (1 per shift), dan apabila terjadi pergantian petugas shift di tengah semester, Admin cukup memperbarui penugasan shift tanpa memindahkan data siswa.
+
+---
+
+## 6. Arsitektur Ekosistem & API Integrasi (*Hub-and-Spoke*)
+
+Agar web utama SIMPES SR 8 tidak *overload* dengan semua proses bisnis unit sekolah, SIMPES dirancang sebagai **Core Data Hub** yang melayani aplikasi pendamping (satelit) melalui **Versioned REST API (`/api/v1`)** yang terdokumentasi (OpenAPI/Swagger).
+
+```mermaid
+flowchart LR
+    subgraph Satelit["Aplikasi Pendamping (Unit Kerja)"]
+        KUR["App Wakasek Kurikulum\n(E-Rapor, Mapel, Jadwal)"]
+        KES["App Wakasek Kesiswaan\n(Lomba, Ekskul, Pembinaan)"]
+        HV["App Pendukung Lain\n(Homevisit / Asrama)"]
+    end
+
+    subgraph Core["SIMPES SR 8 Core Hub (Vercel + Next.js + Drizzle)"]
+        GW["API Gateway /api/v1\n(Scoped API Key + Rate Limit)"]
+        CORE_MOD["Master Siswa, ID Unik,\nAbsensi Batch, Profil 360°, RBAC"]
+        WH["Outgoing Webhooks\n(HMAC Signed Events)"]
+    end
+
+    DB[("PostgreSQL\n(Supabase / Neon)")]
+
+    KUR <-->|"Pull: Siswa & Absensi\nPush: Batch Nilai Rapor"| GW
+    KES <-->|"Pull: Siswa & Absensi\nPush: Batch Prestasi & Pembinaan"| GW
+    HV <-->|"Pull: Profil Umum\nPush: Ringkasan Homevisit"| GW
+    GW <--> CORE_MOD
+    CORE_MOD <--> DB
+    CORE_MOD --> WH
+    WH -.->|"Event: student.updated\nattendance.synced"| Satelit
+```
+
+### 6.1 Keamanan & Isolasi API Integrasi
+- **Scoped Machine-to-Machine API Key**: Setiap aplikasi eksternal memiliki `integration_clients` & `api_keys` (disimpan sebagai hash **SHA-256**) dengan izin granular:
+  - `app-kurikulum` → `students:read`, `classes:read`, `attendance:read`, `report_cards:write`
+  - `app-kesiswaan` → `students:read`, `attendance:read`, `achievements:write`, `development_notes:write`
+  - **Perlindungan Mutlak**: Catatan konseling `Rahasia BK` **tidak diekspos** melalui API integrasi eksternal secara default.
+- **Provenance & Idempotency**: Tabel `report_cards`, `achievements`, dan `development_notes` menyimpan kolom `source_app` (misal `simpes-core`, `app-kurikulum`, `app-kesiswaan`) dan `external_ref_id`. Sinkronisasi ulang dari aplikasi satelit akan melakukan *upsert* aman tanpa duplikasi dan menjaga kejelasan asal data.
+
+### 6.2 Kontrak Endpoint Inti `/api/v1` (Hemat Serverless)
+- **Incremental Pull** (hindari tarik seluruh data berulang kali):
+  - `GET /api/v1/students?updated_since=2026-12-01T00:00:00Z&cursor=...`
+  - `GET /api/v1/attendance/summary?from=2026-12-01&to=2026-12-31&class_id=...`
+- **Batch Push** (1 request untuk banyak record agar hemat *invocations*):
+  - `POST /api/v1/integrations/report-cards/batch`
+  - `POST /api/v1/integrations/achievements/batch`
+  - `POST /api/v1/integrations/development-notes/batch`
+- **Outgoing Webhooks** (menggantikan *polling*):
+  - Mengirim payload bertanda tangan `X-SIMPES-Signature` (HMAC-SHA256) saat `student.created`, `student.status_changed`, atau `attendance.session.synced`.
+
+### 6.3 Dampak pada Pilihan Tech Stack
+Arsitektur **Next.js (App Router Route Handlers) + Drizzle ORM + Supabase/Neon** tetap menjadi pilihan optimal karena:
+- Route Handlers (`/app/api/v1/.../route.ts`) dapat langsung bertindak sebagai REST API murni yang dikonsumsi aplikasi eksternal (tidak terikat UI).
+- Validasi payload *batch* menggunakan **Zod** sekaligus dapat menghasilkan dokumentasi **OpenAPI/Swagger** otomatis agar tim pengembang aplikasi Kurikulum/Kesiswaan memiliki kontrak API yang jelas.

@@ -5,9 +5,9 @@
 | :--- | :--- |
 | **Nama Produk (Sementara)** | SIMPES SR 8 (Sistem Informasi Manajemen Peserta Didik & Sekolah) |
 | **Instansi Target** | Sekolah Rakyat 8 Kabupaten Tangerang |
-| **Versi Dokumen** | v1.1 (Pembaruan Skala, Offline Batch Sync, Geofencing & Tech Stack) |
+| **Versi Dokumen** | v1.2 (Core Hub & API-First untuk Ekosistem Aplikasi SR 8) |
 | **Tanggal** | 29 Desember 2026 |
-| **Status** | Terverifikasi Stakeholder (Siap Desain Teknis) |
+| **Status** | Terverifikasi Stakeholder (Siap Desain Skema & Scaffolding) |
 
 ---
 
@@ -17,12 +17,13 @@
 Sekolah Rakyat 8 Kabupaten Tangerang membutuhkan sebuah platform digital terpadu untuk mengelola data peserta didik dan operasional pendidikan secara terstruktur, aman, dan akuntabel. Saat ini, pencatatan kehadiran, data akademik, prestasi, serta catatan pengasuhan dan perkembangan siswa berpotensi tersebar di berbagai berkas terpisah, sehingga menyulitkan koordinasi lintas pihak (Wali Asuh, Wali Kelas, Guru Mata Pelajaran, Guru BK, Wakasek Kurikulum, dan Wakasek Kesiswaan) sekaligus menimbulkan risiko kebocoran data sensitif peserta didik.
 
 ### 1.2 Visi Produk
-Menyediakan **satu sumber kebenaran (*single source of truth*)** bagi profil dan perkembangan setiap peserta didik di SR 8 Kabupaten Tangerang, dimulai dari sistem **absensi berbasis Barcode dengan ID Unik** yang cepat dan akurat, dilindungi oleh **kontrol akses berbasis peran dan lingkup otoritas data (*Role-Based & Scope-Based Access Control*)** yang dikelola secara penuh oleh Admin.
+Menyediakan **platform inti (*Core Hub* / *Single Source of Truth*)** bagi profil dan identitas setiap peserta didik di SR 8 Kabupaten Tangerang. Platform ini menangani fondasi utama — **Master Data Siswa & ID Unik, Absensi berbasis QR Code (*Offline Batch Sync*), Kontrol Akses (RBAC + Data Scoping), serta tampilan Profil 360°** — sekaligus menyediakan **API Integrasi Terstandar (`/api/v1`)** agar aplikasi pendamping khusus (seperti aplikasi Wakasek Kurikulum untuk manajemen nilai rinci, atau aplikasi Wakasek Kesiswaan untuk manajemen kesiswaan/lomba/homevisit) dapat terhubung tanpa membebani satu aplikasi web tunggal (*anti-overload*).
 
 ### 1.3 Ruang Lingkup Utama (Core Pillars)
-1. **Absensi Berbasis Barcode & ID Unik Siswa**: Identifikasi peserta didik yang cepat, minim kesalahan ketik, dan tercatat otomatis secara real-time di platform.
+1. **Absensi Berbasis QR/Barcode & ID Unik Siswa**: Identifikasi peserta didik yang cepat via kamera HP (*Offline-First Session Batch Sync* + Geofencing).
 2. **Manajemen Otoritas & Pembatasan Akses Data (RBAC + Data Scoping)**: Setiap pengguna hanya dapat melihat dan mengelola data peserta didik yang menjadi tanggung jawabnya sesuai pengaturan Admin.
-3. **Profil Lengkap Peserta Didik (*Student 360° Profile*)**: Menghimpun profil umum, riwayat absensi, prestasi, nilai rapor, dan catatan perkembangan siswa dalam satu halaman terintegrasi dengan perlindungan tingkat kerahasiaan.
+3. **Profil Lengkap Peserta Didik (*Student 360° Profile*)**: Menghimpun profil umum, riwayat absensi, prestasi, nilai rapor, dan catatan perkembangan siswa dalam satu halaman terintegrasi — baik yang diinput langsung maupun yang disinkronkan dari aplikasi pendamping.
+4. **Gerbang Integrasi API (*External App Integration Hub*)**: Menyediakan API terautentikasi (*scoped API Key*) dan *webhook* agar aplikasi unit kerja lain (Kurikulum, Kesiswaan, dll.) dapat membaca master siswa/absensi dan mengirimkan data ringkasan (nilai, prestasi, pembinaan) secara aman.
 
 ### 1.4 Skala Operasional Awal & Proyeksi (SR 8 Kabupaten Tangerang)
 - **Peserta Didik**: ~200 siswa aktif (proyeksi bertambah setiap tahun ajaran baru).
@@ -146,7 +147,18 @@ Halaman profil siswa menampilkan tab/bagian terstruktur sesuai hak akses penggun
   - Memetakan **Wakasek Kurikulum & Wakasek Kesiswaan ↔ Lingkup Sekolah**.
   - Mengatur **Koordinat & Radius Geofencing Sekolah** (100–300 meter) serta kebijakan validasi lokasi (*strict* vs *flagged*).
 - **FR-4.4 Manajemen Tahun Ajaran & Kenaikan Kelas**: Mendukung pergantian semester/tahun ajaran tanpa menghapus riwayat absensi, rapor, dan catatan tahun sebelumnya.
-- **FR-4.5 Audit Log**: Mencatat secara otomatis aktivitas kritis (login gagal, perubahan hak akses, perubahan data profil/nilai/absensi, ekspor data, serta akses ke catatan sensitif).
+- **FR-4.5 Audit Log**: Mencatat secara otomatis aktivitas kritis (login gagal, perubahan hak akses, perubahan data profil/nilai/absensi, ekspor data, akses catatan sensitif, serta pemanggilan API integrasi dari aplikasi eksternal).
+- **FR-4.6 Manajemen Aplikasi Terhubung & API Key (*Integration Hub*)**:
+  - Admin dapat mendaftarkan aplikasi eksternal resmi sekolah (misalnya: `Aplikasi Kurikulum / E-Rapor`, `Aplikasi Kesiswaan`, `Aplikasi Homevisit`).
+  - Menerbitkan **API Key ber-scope terbatas** (misal `app-kurikulum` hanya memiliki izin `students:read`, `attendance:read`, `report_cards:write`; tidak pernah bisa mengakses catatan konseling rahasia BK).
+  - Fitur *rotate* dan *revoke* API Key kapan saja serta pemantauan log permintaan API per aplikasi.
+
+### 4.6 Modul 6 — API Integrasi Antar-Aplikasi (Eksternal)
+- **FR-6.1 Sinkronisasi Master & Absensi (*Pull API*)**: Aplikasi eksternal berizin dapat menarik daftar siswa, kelas, kelompok asuh, dan rekap absensi menggunakan filter perubahan terbaru (`updated_since`) agar hemat bandwidth dan *invocations*.
+- **FR-6.2 Pengiriman Data Massal dari Aplikasi Pendamping (*Batch Push API*)**:
+  - Aplikasi Wakasek Kurikulum dapat mengirim ringkasan **Nilai Rapor** per kelas/semester secara *batch* (idempotent menggunakan `source_app` + `external_ref_id`).
+  - Aplikasi Wakasek Kesiswaan dapat mengirim data **Prestasi** atau **Catatan Pembinaan Kesiswaan** secara *batch* agar otomatis tampil di Profil 360° siswa.
+- **FR-6.3 Webhook Berbasis Event (Opsional Fase 2)**: Mengirim notifikasi otomatis bertanda tangan HMAC ke aplikasi eksternal saat terjadi event inti (`student.created`, `student.status_changed`, `attendance.session.synced`) sehingga aplikasi eksternal tidak perlu melakukan *polling* terus-menerus.
 
 ### 4.5 Modul 5 — Dashboard & Pemantauan
 - **Dashboard Adaptif per Peran**:

@@ -257,7 +257,31 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 
 ---
 
-## Epic 7: Portal Orang Tua / Wali Murid (Fase 3)
+## Epic 7: Integrasi Antar-Aplikasi & Open Internal API (Core Hub)
+
+### US-035 — Manajemen Klien Aplikasi & API Key Ber-Scope oleh Admin
+- **Prioritas**: Should Have (P1 — Fase 2)
+- **User Story**: Sebagai **Admin**, saya ingin mendaftarkan aplikasi eksternal milik unit sekolah (misalnya Aplikasi Wakasek Kurikulum atau Aplikasi Wakasek Kesiswaan) dan menerbitkan API Key dengan izin (*scope*) spesifik, agar aplikasi lain dapat terhubung secara aman tanpa mengakses data di luar wewenangnya.
+- **Acceptance Criteria**:
+  - **Given** Admin membuat klien integrasi `Aplikasi Kurikulum` dengan scope `students:read`, `attendance:read`, dan `report_cards:write`, **When** API Key diterbitkan, **Then** kunci penuh hanya ditampilkan sekali saat pembuatan dan disimpan dalam bentuk hash di database.
+  - **Given** `Aplikasi Kurikulum` mencoba memanggil endpoint catatan konseling BK, **When** permintaan diterima server, **Then** server menolak dengan `403 Forbidden` dan mencatat percobaan tersebut di Audit Log.
+  - **Given** terjadi kebocoran kunci, **When** Admin menekan `Revoke API Key`, **Then** kunci tersebut langsung tidak berlaku saat itu juga.
+
+### US-036 — Sinkronisasi Data Nilai Rapor dari Aplikasi Kurikulum via Batch API
+- **Prioritas**: Should Have (P1 — Fase 2)
+- **User Story**: Sebagai **Sistem Aplikasi Wakasek Kurikulum**, saya ingin menarik data master siswa/kelas serta mengirim ringkasan nilai rapor secara *batch* ke SIMPES Core melalui REST API, agar beban pengolahan nilai rinci tetap berada di aplikasi Kurikulum namun Profil 360° siswa di SIMPES tetap lengkap.
+- **Acceptance Criteria**:
+  - **Given** Aplikasi Kurikulum mengirim payload *batch* nilai rapor dengan `source_app = "app-kurikulum"` dan `external_ref_id` unik per record, **When** permintaan valid diterima di `POST /api/v1/integrations/report-cards/batch`, **Then** server melakukan *upsert idempotent* dalam satu transaksi database dan langsung menampilkan nilai tersebut pada tab Nilai Rapor di profil siswa.
+
+### US-037 — Sinkronisasi Data Prestasi & Pembinaan dari Aplikasi Kesiswaan via API
+- **Prioritas**: Should Have (P1 — Fase 2)
+- **User Story**: Sebagai **Sistem Aplikasi Wakasek Kesiswaan**, saya ingin mengambil rekap absensi dan mengirim data prestasi serta catatan pembinaan kesiswaan ke SIMPES Core melalui API, agar aktivitas operasional kesiswaan tidak membebani web inti namun seluruh rekam jejak siswa tetap terpusat.
+- **Acceptance Criteria**:
+  - **Given** Aplikasi Kesiswaan memiliki scope `achievements:write` dan `development_notes:write`, **When** mengirim data prestasi atau catatan pembinaan melalui API *batch*, **Then** data tersimpan dengan label asal aplikasi (`source_app = "app-kesiswaan"`) dan tampil pada Profil 360° siswa sesuai aturan visibilitas.
+
+---
+
+## Epic 8: Portal Orang Tua / Wali Murid (Fase 3)
 
 ### US-034 — Akses Terbatas Orang Tua Melihat Rekap Profil Anaknya
 - **Prioritas**: Could Have (P2 — Fase 3)
@@ -273,5 +297,5 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 | Fase Rilis | Daftar User Stories | Fokus Utama |
 | :--- | :--- | :--- |
 | **Fase 1 — MVP** | `US-001`, `US-002`, `US-003`, `US-005`, `US-006`, `US-007`, `US-008`, `US-009`, `US-011`, `US-012`, `US-012B`, `US-012C`, `US-013`, `US-014`, `US-015`, `US-016`, `US-017`, `US-018`, `US-019`, `US-028`, `US-033` | Fondasi RBAC + Data Scoping (termasuk 3 shift Wali Asuh), Master Siswa + QR ID Unik, PWA Scanner Lokal + Batch Sync + Geofencing, Profil Umum + Riwayat Absensi, Dashboard Harian. |
-| **Fase 2 — Profil 360° & Analitik** | `US-004`, `US-010`, `US-020`, `US-021`, `US-022`, `US-023`, `US-024`, `US-025`, `US-026`, `US-029`, `US-030`, `US-031`, `US-032` | Matriks Izin Dinamis, Prestasi, Nilai Rapor, Catatan Perkembangan & Privasi BK, Dashboard Wakasek & Early Warning BK, Audit Log. |
+| **Fase 2 — Profil 360°, API Hub & Analitik** | `US-004`, `US-010`, `US-020`, `US-021`, `US-022`, `US-023`, `US-024`, `US-025`, `US-026`, `US-029`, `US-030`, `US-031`, `US-032`, `US-035`, `US-036`, `US-037` | Matriks Izin Dinamis, Prestasi, Nilai Rapor, Catatan Perkembangan & Privasi BK, **API Integration Hub (Kurikulum & Kesiswaan)**, Dashboard Wakasek & Early Warning BK, Audit Log. |
 | **Fase 3 — Portal Orang Tua & Pengayaan** | `US-027`, `US-034` + Pengembangan lanjutan (Notifikasi Otomatis, Integrasi Dokumen SR 8) | Portal Orang Tua (*read-only* anaknya sendiri), kolaborasi tindak lanjut, notifikasi otomatis, integrasi eksternal. |
