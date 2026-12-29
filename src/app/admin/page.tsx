@@ -18,24 +18,14 @@ import { toast } from "sonner";
 import { AuditLogPanel } from "@/components/admin/audit-log-panel";
 import { PermissionMatrixPanel } from "@/components/admin/permission-matrix-panel";
 import { StaffAndAcademicPanel } from "@/components/admin/staff-and-academic-panel";
+import { StudentOnboardingPanel } from "@/components/admin/student-onboarding-panel";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
 
 type AdminTab = "csv" | "qr" | "staff" | "matrix" | "settings" | "integrations" | "audit";
 
-const SAMPLE_CSV = `full_name,gender,class_name,care_group_code,nisn,emergency_contact
-Arif Budiman,L,VII-A,A-01,0119000201,0812-1111-2222
-Putri Maharani,P,VII-B,A-02,0119000202,0813-3333-4444`;
-
 export default function AdminPanelPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("csv");
   const [students, setStudents] = useState<StudentDirectoryItem[]>([]);
-
-  // Tab 1: CSV Import
-  const [csvText, setCsvText] = useState(SAMPLE_CSV);
-  const [csvResult, setCsvResult] = useState<{
-    importedCount: number;
-    errors: Array<{ rowNumber: number; reason: string }>;
-  } | null>(null);
 
   // Tab 2: QR Revoke
   const [revokeStudentId, setRevokeStudentId] = useState("");
@@ -69,23 +59,6 @@ export default function AdminPanelPage() {
     };
     hydrate();
   }, []);
-
-  const handleImportCsv = async (e: FormEvent) => {
-    e.preventDefault();
-    const res = await fetch("/api/v1/admin/students/import", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ csvText }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error ?? "Gagal memproses CSV.");
-      setCsvResult({ importedCount: 0, errors: data.errors ?? [] });
-      return;
-    }
-    setCsvResult({ importedCount: data.importedCount, errors: data.errors ?? [] });
-    toast.success(`${data.importedCount} siswa berhasil diimpor beserta QR token 128-bit.`);
-  };
 
   const handleRevokeQr = async (e: FormEvent) => {
     e.preventDefault();
@@ -150,7 +123,7 @@ export default function AdminPanelPage() {
   };
 
   const TABS: Array<{ id: AdminTab; label: string; icon: typeof Upload }> = [
-    { id: "csv", label: "Impor CSV Siswa", icon: FileSpreadsheet },
+    { id: "csv", label: "Tambah & Impor Siswa", icon: FileSpreadsheet },
     { id: "qr", label: "Revoke Kartu QR", icon: RefreshCcw },
     { id: "staff", label: "Staf & TA", icon: Users },
     { id: "matrix", label: "Matriks Izin", icon: SlidersHorizontal },
@@ -207,45 +180,15 @@ export default function AdminPanelPage() {
 
         {/* TAB 1: CSV IMPORT */}
         {activeTab === "csv" ? (
-          <form
-            onSubmit={handleImportCsv}
-            className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-4"
-          >
-            <div>
-              <h2 className="font-bold text-sm">Impor Massal Peserta Didik (CSV)</h2>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                Format header: <code className="font-mono-tabular">full_name,gender,class_name,care_group_code,nisn,emergency_contact</code>. Setiap baris valid otomatis menerima <code className="font-mono-tabular">student_unique_id</code> &amp; <code className="font-mono-tabular">qr_token</code> 128-bit.
-              </p>
-            </div>
-            <textarea
-              rows={6}
-              value={csvText}
-              onChange={(e) => setCsvText(e.target.value)}
-              className="w-full p-3 text-xs font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] focus:outline-none focus:ring-2 focus:ring-[var(--accent)]"
-            />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] min-h-[40px]"
-            >
-              <Upload className="w-4 h-4" /> Validasi &amp; Impor CSV
-            </button>
-            {csvResult ? (
-              <div className="p-3 rounded-xl bg-[var(--bg-subtle)] text-xs space-y-1">
-                <div className="font-semibold text-[var(--status-present)]">
-                  Berhasil diimpor: {csvResult.importedCount} siswa
-                </div>
-                {csvResult.errors.length > 0 ? (
-                  <ul className="list-disc list-inside text-[var(--status-absent)]">
-                    {csvResult.errors.map((err) => (
-                      <li key={`${err.rowNumber}-${err.reason}`}>
-                        Baris {err.rowNumber}: {err.reason}
-                      </li>
-                    ))}
-                  </ul>
-                ) : null}
-              </div>
-            ) : null}
-          </form>
+          <StudentOnboardingPanel
+            onStudentsChanged={async () => {
+              const stuRes = await fetch("/api/v1/students");
+              if (stuRes.ok) {
+                const d = (await stuRes.json()) as { students: StudentDirectoryItem[] };
+                setStudents(d.students);
+              }
+            }}
+          />
         ) : null}
 
         {/* TAB 2: REVOKE QR CARD */}

@@ -10,19 +10,22 @@ interface StaffRow {
   email: string;
   fullName: string;
   nipOrCode: string | null;
+  phone?: string | null;
   isActive: boolean;
   mustChangePassword?: boolean;
+  roles?: string[];
 }
 
 const ROLE_OPTIONS = [
-  "ADMIN",
-  "WALI_KELAS",
-  "GURU_MAPEL",
-  "GURU_BK",
-  "WAKASEK_KURIKULUM",
-  "WAKASEK_KESISWAAN",
-  "ORANG_TUA",
+  { code: "WALI_KELAS", label: "Wali Kelas" },
+  { code: "GURU_MAPEL", label: "Guru Mapel" },
+  { code: "GURU_BK", label: "Guru BK" },
+  { code: "WAKASEK_KURIKULUM", label: "Wakasek Kurikulum" },
+  { code: "WAKASEK_KESISWAAN", label: "Wakasek Kesiswaan" },
+  { code: "ADMIN", label: "Admin" },
 ] as const;
+
+type StaffRoleCode = (typeof ROLE_OPTIONS)[number]["code"];
 
 interface AcademicYearRow {
   id: string;
@@ -54,12 +57,62 @@ export const StaffAndAcademicPanel = ({
   const [parentStudentId, setParentStudentId] = useState(students[0]?.id ?? "");
   const [relationship, setRelationship] = useState("Ayah / Wali");
 
-  // New Staff Form State
+  // New Teacher / Staff Form State (Multi-Role)
   const [newEmail, setNewEmail] = useState("");
   const [newFullName, setNewFullName] = useState("");
   const [newNip, setNewNip] = useState("");
+  const [newPhone, setNewPhone] = useState("");
   const [newTempPassword, setNewTempPassword] = useState("SimpesSR8!2026");
-  const [newRoleCode, setNewRoleCode] = useState<(typeof ROLE_OPTIONS)[number]>("WALI_KELAS");
+  const [selectedNewRoles, setSelectedNewRoles] = useState<StaffRoleCode[]>([
+    "GURU_MAPEL",
+  ]);
+
+  // Inline Edit Roles state
+  const [editingRolesUserId, setEditingRolesUserId] = useState<string | null>(null);
+  const [editingRolesDraft, setEditingRolesDraft] = useState<StaffRoleCode[]>([]);
+
+  const toggleNewRole = (code: StaffRoleCode) => {
+    setSelectedNewRoles((prev) =>
+      prev.includes(code)
+        ? prev.length > 1
+          ? prev.filter((r) => r !== code)
+          : prev
+        : [...prev, code],
+    );
+  };
+
+  const toggleEditingRole = (code: StaffRoleCode) => {
+    setEditingRolesDraft((prev) =>
+      prev.includes(code)
+        ? prev.length > 1
+          ? prev.filter((r) => r !== code)
+          : prev
+        : [...prev, code],
+    );
+  };
+
+  const handleSaveUserRoles = async (userId: string) => {
+    const res = await fetch("/api/v1/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, roleCodes: editingRolesDraft }),
+    });
+    const data = (await res.json().catch(() => ({}))) as {
+      roles?: string[];
+      error?: string;
+    };
+    if (!res.ok) {
+      toast.error(data.error ?? "Gagal memperbarui peran guru.");
+      return;
+    }
+    setStaff((prev) =>
+      prev.map((u) =>
+        u.id === userId ? { ...u, roles: data.roles ?? editingRolesDraft } : u,
+      ),
+    );
+    setEditingRolesUserId(null);
+    toast.success("Peran (role) guru berhasil diperbarui.");
+  };
 
   const handleCreateStaff = async (e: FormEvent) => {
     e.preventDefault();
@@ -70,19 +123,21 @@ export const StaffAndAcademicPanel = ({
         email: newEmail,
         fullName: newFullName,
         nipOrCode: newNip,
+        phone: newPhone,
         temporaryPassword: newTempPassword,
-        roleCodes: [newRoleCode],
+        roleCodes: selectedNewRoles,
       }),
     });
     const data = (await res.json().catch(() => ({}))) as { user?: StaffRow; error?: string };
     if (!res.ok || !data.user) {
-      toast.error(data.error ?? "Gagal membuat akun staf baru.");
+      toast.error(data.error ?? "Gagal membuat akun guru baru.");
       return;
     }
     setStaff((prev) => [data.user as StaffRow, ...prev]);
     setNewEmail("");
     setNewFullName("");
     setNewNip("");
+    setNewPhone("");
     toast.success(`Akun ${data.user.fullName} berhasil dibuat (wajib ganti sandi saat login).`);
   };
 
@@ -207,15 +262,21 @@ export const StaffAndAcademicPanel = ({
 
   return (
     <div className="space-y-4">
-      {/* 0. Tambah Akun Staf Baru */}
+      {/* 0. Tambah Guru & Peran (Multi-Role) */}
       <form
         onSubmit={handleCreateStaff}
         className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3"
       >
-        <h2 className="font-bold text-sm flex items-center gap-2">
-          <UserPlus className="w-4 h-4 text-[var(--accent)]" />
-          <span>Tambah Akun Staf Baru</span>
-        </h2>
+        <div>
+          <h2 className="font-bold text-sm flex items-center gap-2">
+            <UserPlus className="w-4 h-4 text-[var(--accent)]" />
+            <span>Tambah Guru &amp; Peran (Multi-Role)</span>
+          </h2>
+          <p className="text-xs text-[var(--text-muted)] mt-0.5">
+            Satu guru dapat memegang lebih dari satu peran sekaligus (misal: Wali Kelas + Guru Mapel).
+          </p>
+        </div>
+
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
           <input
             type="email"
@@ -234,22 +295,17 @@ export const StaffAndAcademicPanel = ({
             className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
           />
           <input
-            placeholder="NIP / Kode Staf (opsional)"
+            placeholder="NIP / Kode Guru (opsional)"
             value={newNip}
             onChange={(e) => setNewNip(e.target.value)}
             className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] font-mono-tabular"
           />
-          <select
-            value={newRoleCode}
-            onChange={(e) => setNewRoleCode(e.target.value as (typeof ROLE_OPTIONS)[number])}
-            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
-          >
-            {ROLE_OPTIONS.map((r) => (
-              <option key={r} value={r}>
-                {r}
-              </option>
-            ))}
-          </select>
+          <input
+            placeholder="No. HP / WhatsApp (opsional)"
+            value={newPhone}
+            onChange={(e) => setNewPhone(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] font-mono-tabular"
+          />
           <input
             required
             minLength={8}
@@ -262,47 +318,140 @@ export const StaffAndAcademicPanel = ({
             type="submit"
             className="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97]"
           >
-            Buat Akun Staf
+            Buat Akun Guru
           </button>
+        </div>
+
+        <div className="space-y-1.5 pt-1">
+          <div className="text-[11px] font-semibold text-[var(--text-muted)]">
+            Pilih Peran Guru (bisa lebih dari satu):
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {ROLE_OPTIONS.map((role) => {
+              const selected = selectedNewRoles.includes(role.code);
+              return (
+                <button
+                  key={role.code}
+                  type="button"
+                  onClick={() => toggleNewRole(role.code)}
+                  className={`px-3 py-1.5 rounded-full text-xs font-semibold border cursor-pointer transition-colors ${
+                    selected
+                      ? "bg-[var(--accent)] text-[var(--accent-fg)] border-transparent"
+                      : "bg-[var(--bg-canvas)] text-[var(--text-muted)] border-[var(--border-default)]"
+                  }`}
+                >
+                  {role.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </form>
 
-      {/* 1. Manajemen Aktivasi Staf */}
+      {/* 1. Manajemen Aktivasi & Edit Role Guru */}
       <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
-        <h2 className="font-bold text-sm">Manajemen Akun Staf (Aktivasi / Reset Sandi)</h2>
-        <div className="divide-y divide-[var(--border-default)] max-h-96 overflow-y-auto pr-1">
-          {staff.map((row) => (
-            <div key={row.id} className="py-2.5 flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="font-semibold text-sm truncate">{row.fullName}</div>
-                <div className="text-xs text-[var(--text-muted)] font-mono-tabular">
-                  {row.email} • {row.nipOrCode ?? "-"}
+        <h2 className="font-bold text-sm">Daftar Akun Guru &amp; Staf (Edit Role / Reset Sandi)</h2>
+        <div className="divide-y divide-[var(--border-default)] max-h-[28rem] overflow-y-auto pr-1">
+          {staff.map((row) => {
+            const isEditing = editingRolesUserId === row.id;
+            return (
+              <div key={row.id} className="py-3 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-sm truncate">{row.fullName}</div>
+                    <div className="text-xs text-[var(--text-muted)] font-mono-tabular">
+                      {row.email} • {row.nipOrCode ?? "-"}
+                    </div>
+                    <div className="flex flex-wrap gap-1 mt-1">
+                      {(row.roles ?? []).length === 0 ? (
+                        <span className="text-[10px] text-[var(--text-muted)]">Belum ada role</span>
+                      ) : (
+                        (row.roles ?? []).map((rc) => (
+                          <span
+                            key={rc}
+                            className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-semibold"
+                          >
+                            {rc}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (isEditing) {
+                          setEditingRolesUserId(null);
+                        } else {
+                          setEditingRolesUserId(row.id);
+                          setEditingRolesDraft(
+                            ((row.roles ?? []) as StaffRoleCode[]).length > 0
+                              ? ((row.roles ?? []) as StaffRoleCode[])
+                              : ["GURU_MAPEL"],
+                          );
+                        }
+                      }}
+                      className="px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-95"
+                    >
+                      {isEditing ? "Batal" : "Edit Role"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleResetStaffPassword(row)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-95"
+                    >
+                      <KeyRound className="w-3 h-3" />
+                      <span className="hidden sm:inline">Reset Sandi</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleStaffActive(row)}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer active:scale-95 ${
+                        row.isActive
+                          ? "bg-[var(--status-present-bg)] text-[var(--status-present)]"
+                          : "bg-[var(--status-absent-bg)] text-[var(--status-absent)]"
+                      }`}
+                    >
+                      {row.isActive ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
+                      {row.isActive ? "Aktif" : "Nonaktif"}
+                    </button>
+                  </div>
                 </div>
+
+                {isEditing ? (
+                  <div className="rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] p-3 flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {ROLE_OPTIONS.map((role) => {
+                        const selected = editingRolesDraft.includes(role.code);
+                        return (
+                          <button
+                            key={role.code}
+                            type="button"
+                            onClick={() => toggleEditingRole(role.code)}
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                              selected
+                                ? "bg-[var(--accent)] text-[var(--accent-fg)] border-transparent"
+                                : "bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-default)]"
+                            }`}
+                          >
+                            {role.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleSaveUserRoles(row.id)}
+                      className="px-3.5 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-95"
+                    >
+                      Simpan Role
+                    </button>
+                  </div>
+                ) : null}
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  onClick={() => handleResetStaffPassword(row)}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-95"
-                >
-                  <KeyRound className="w-3 h-3" />
-                  <span className="hidden sm:inline">Reset Sandi</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleStaffActive(row)}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer active:scale-95 ${
-                    row.isActive
-                      ? "bg-[var(--status-present-bg)] text-[var(--status-present)]"
-                      : "bg-[var(--status-absent-bg)] text-[var(--status-absent)]"
-                  }`}
-                >
-                  {row.isActive ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
-                  {row.isActive ? "Aktif" : "Nonaktif"}
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       </section>
 

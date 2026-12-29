@@ -5,52 +5,102 @@ import { getDb } from "@/db/client";
 import {
   academicYears,
   auditLogs,
-  careGroups,
   classrooms,
   studentEnrollments,
   studentQrCards,
   students,
 } from "@/db/schema";
 import { requireAdminActor } from "@/modules/identity-access/application/require-admin-actor";
+import { normalizeBirthDate } from "@/modules/identity-access/domain/parent-session-token";
 import {
   formatStudentUniqueId,
   generateOpaqueQrToken,
 } from "@/modules/student-registry/domain/qr-token-policy";
 import { parseStudentCsv } from "@/modules/student-registry/domain/student-csv-parser";
 
-const importCsvSchema = z.object({
-  csvText: z.string().min(5).max(500_000),
+const structuredStudentRowSchema = z.object({
+  fullName: z.string().trim().min(2).max(150),
+  gender: z.enum(["L", "P"]),
+  className: z.string().trim().min(1).max(50),
+  nisn: z.string().trim().max(20).optional().nullable(),
+  birthPlace: z.string().trim().max(100).optional().nullable(),
+  birthDate: z.string().trim().max(20).optional().nullable(),
+  emergencyContact: z.string().trim().max(150).optional().nullable(),
 });
+
+const importPayloadSchema = z.union([
+  z.object({
+    students: z.array(structuredStudentRowSchema).min(1).max(500),
+  }),
+  z.object({
+    csvText: z.string().min(5).max(500_000),
+  }),
+]);
+
+const buildShortName = (fullName: string): string => {
+  const parts = fullName.trim().split(/\s+/);
+  if (parts.length <= 1) return parts[0] ?? fullName;
+  return `${parts[0]} ${parts[parts.length - 1][0]?.toUpperCase() ?? ""}.`;
+};
 
 export const POST = async (request: Request) => {
   const guard = await requireAdminActor();
   if (!guard.ok) return guard.response;
 
   const body: unknown = await request.json().catch(() => null);
-  const parsedBody = importCsvSchema.safeParse(body);
+  const parsedBody = importPayloadSchema.safeParse(body);
   if (!parsedBody.success) {
-    return NextResponse.json({ error: "INVALID_CSV_PAYLOAD" }, { status: 400 });
+    return NextResponse.json({ error: "INVALID_IMPORT_PAYLOAD" }, { status: 400 });
   }
 
-  const { validRows, errors } = parseStudentCsv(parsedBody.data.csvText);
-  if (validRows.length === 0) {
+  type NormalizedImportRow = {
+    rowNumber: number;
+    fullName: string;
+    shortName: string;
+    gender: "L" | "P";
+    className: string;
+    nisn: string | null;
+    birthPlace: string | null;
+    birthDate: string | null;
+    emergencyContact: string | null;
+  };
+
+  let rowsToImport: NormalizedImportRow[] = [];
+  const errors: Array<{ rowNumber: number; reason: string }> = [];
+
+  if ("students" in parsedBody.data) {
+    rowsToImport = parsedBody.data.students.map((s, idx) => ({
+      rowNumber: idx + 2,
+      fullName: s.fullName,
+      shortName: buildShortName(s.fullName),
+      gender: s.gender,
+      className: s.className,
+      nisn: s.nisn?.trim() || null,
+      birthPlace: s.birthPlace?.trim() || null,
+      birthDate: s.birthDate ? normalizeBirthDate(s.birthDate) : null,
+      emergencyContact: s.emergencyContact?.trim() || null,
+    }));
+  } else {
+    const csvParsed = parseStudentCsv(parsedBody.data.csvText);
+    rowsToImport = csvParsed.validRows.map((r) => ({
+      rowNumber: r.rowNumber,
+      fullName: r.fullName,
+      shortName: r.shortName,
+      gender: r.gender,
+      className: r.className,
+      nisn: r.nisn,
+      birthPlace: null,
+      birthDate: null,
+      emergencyContact: r.emergencyContact,
+    }));
+    errors.push(...csvParsed.errors);
+  }
+
+  if (rowsToImport.length === 0) {
     return NextResponse.json(
       { importedCount: 0, errors, mode: guard.mode },
       { status: 422 },
     );
-  }
-
-  if (guard.mode === "demo") {
-    return NextResponse.json({
-      mode: "demo",
-      importedCount: validRows.length,
-      errors,
-      sampleGenerated: validRows.slice(0, 3).map((r, i) => ({
-        fullName: r.fullName,
-        studentUniqueId: formatStudentUniqueId(2026, 201 + i),
-        qrTokenPreview: `${generateOpaqueQrToken().slice(0, 10)}...`,
-      })),
-    });
   }
 
   const db = getDb();
@@ -64,33 +114,26 @@ export const POST = async (request: Request) => {
     return NextResponse.json({ error: "NO_ACTIVE_ACADEMIC_YEAR" }, { status: 409 });
   }
 
-  const [classRows, groupRows, countRes] = await Promise.all([
+  const [classRows, countRes] = await Promise.all([
     db.select().from(classrooms).where(eq(classrooms.academicYearId, activeYear.id)),
-    db.select().from(careGroups).where(eq(careGroups.academicYearId, activeYear.id)),
     db.select({ total: sql<number>`count(*)` }).from(students),
   ]);
 
   const classByName = new Map(classRows.map((c) => [c.name.toUpperCase(), c.id]));
-  const groupByCode = new Map(groupRows.map((g) => [g.code.toUpperCase(), g.id]));
-  let nextSeq = (countRes[0]?.total ?? 0) + 1;
+  let nextSeq = Number(countRes[0]?.total ?? 0) + 1;
   const yearNum = new Date().getFullYear();
 
   let importedCount = 0;
-  const dbErrors = [...errors];
 
-  for (const row of validRows) {
+  for (const row of rowsToImport) {
     const classroomId = classByName.get(row.className.toUpperCase());
     if (!classroomId) {
-      dbErrors.push({
+      errors.push({
         rowNumber: row.rowNumber,
         reason: `Kelas '${row.className}' tidak ditemukan pada Tahun Ajaran aktif.`,
       });
       continue;
     }
-
-    const careGroupId = row.careGroupCode
-      ? groupByCode.get(row.careGroupCode.toUpperCase()) ?? null
-      : null;
 
     const studentUniqueId = formatStudentUniqueId(yearNum, nextSeq++);
     const [inserted] = await db
@@ -101,6 +144,8 @@ export const POST = async (request: Request) => {
         fullName: row.fullName,
         shortName: row.shortName,
         gender: row.gender,
+        birthPlace: row.birthPlace,
+        birthDate: row.birthDate,
         emergencyContact: row.emergencyContact,
         status: "ACTIVE",
       })
@@ -108,7 +153,7 @@ export const POST = async (request: Request) => {
       .returning({ id: students.id });
 
     if (!inserted) {
-      dbErrors.push({
+      errors.push({
         rowNumber: row.rowNumber,
         reason: `NISN '${row.nisn ?? "-"}' sudah terdaftar di database.`,
       });
@@ -119,7 +164,7 @@ export const POST = async (request: Request) => {
       studentId: inserted.id,
       academicYearId: activeYear.id,
       classroomId,
-      careGroupId,
+      careGroupId: null,
       isCurrent: true,
     });
 
@@ -137,14 +182,14 @@ export const POST = async (request: Request) => {
   await db.insert(auditLogs).values({
     actorType: "USER",
     actorId: guard.userId,
-    action: "STUDENTS_CSV_IMPORT",
+    action: "STUDENTS_BULK_IMPORTED",
     entityType: "students",
-    metadata: { importedCount, errorCount: dbErrors.length },
+    metadata: { importedCount, errorCount: errors.length },
   });
 
   return NextResponse.json({
     mode: "live",
     importedCount,
-    errors: dbErrors,
+    errors,
   });
 };
