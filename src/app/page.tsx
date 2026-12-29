@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BarChart3,
   CalendarCheck2,
   CheckCircle2,
   CloudUpload,
@@ -69,6 +70,12 @@ export default function HomePage() {
             className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-[0.97] transition-transform"
           >
             <Users className="w-4 h-4" /> Peserta Didik
+          </Link>
+          <Link
+            href="/analytics"
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-[0.97] transition-transform"
+          >
+            <BarChart3 className="w-4 h-4" /> Analitik Wakasek
           </Link>
           <Link
             href="/admin"
@@ -185,6 +192,12 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
               >
                 <Users className="w-4 h-4" /> Direktori &amp; Profil 360°
+              </Link>
+              <Link
+                href="/analytics"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
+              >
+                <BarChart3 className="w-4 h-4" /> Analitik Wakasek
               </Link>
               <Link
                 href="/admin"
