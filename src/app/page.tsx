@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   BarChart3,
+  BookOpen,
   CalendarCheck2,
   CheckCircle2,
   Clock,
@@ -22,7 +23,12 @@ import { useCallback, useEffect, useState } from "react";
 import { ChangePasswordModal } from "@/components/auth/change-password-modal";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { EarlyWarningWidget } from "@/components/dashboard/early-warning-widget";
+import { LiveTeachingBoard } from "@/components/dashboard/live-teaching-board";
 import { type AccentPreset, useAppTheme } from "@/components/providers/app-providers";
+import type {
+  LiveTeachingItem,
+  NextUpcomingSlot,
+} from "@/modules/identity-access/domain/live-teaching-beacon";
 
 const ACCENT_OPTIONS: Array<{ id: AccentPreset; label: string; hex: string }> = [
   { id: "navy", label: "Navy SR 8", hex: "#1E3A8A" },
@@ -52,6 +58,28 @@ interface DashboardSummary {
     pendingApprovalsCount: number;
     earlyWarningCount: number;
   };
+  liveTeaching: {
+    serverTimeWibLabel: string;
+    isoDate: string;
+    activeClasses: LiveTeachingItem[];
+    nextUpcomingSlot: NextUpcomingSlot | null;
+  };
+  todaySchedules: Array<{
+    scheduleId: string;
+    teacherId: string;
+    teacherName: string;
+    classroomId: string;
+    className: string;
+    subjectId: string;
+    subjectCode: string;
+    subjectName: string;
+    slotNumber: number;
+    startTime: string;
+    endTime: string;
+    roomName: string | null;
+    isAttended: boolean;
+    isNow: boolean;
+  }>;
   recentSessions: Array<{
     id: string;
     sessionDate: string;
@@ -306,6 +334,99 @@ export default function HomePage() {
                   : summary?.school.geofencePolicy ?? "SOFT_FLAG"}
               </div>
             </Link>
+          </section>
+
+          {/* Live Teaching Beacon Board (e-SIWALI style) */}
+          {summary?.liveTeaching ? (
+            <LiveTeachingBoard
+              serverTimeWibLabel={summary.liveTeaching.serverTimeWibLabel}
+              isoDate={summary.liveTeaching.isoDate}
+              activeClasses={summary.liveTeaching.activeClasses}
+              nextUpcomingSlot={summary.liveTeaching.nextUpcomingSlot}
+              currentUserId={summary.user.id}
+            />
+          ) : null}
+
+          {/* Today's Teaching Schedule Card */}
+          <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="font-bold text-sm flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-[var(--accent)]" />
+                <span>Jadwal Mengajar Hari Ini</span>
+              </h2>
+              {isAdmin || roles.includes("WAKASEK_KURIKULUM") ? (
+                <Link
+                  href="/admin"
+                  className="text-xs font-semibold text-[var(--accent)] hover:underline"
+                >
+                  Kelola Jadwal
+                </Link>
+              ) : null}
+            </div>
+
+            {!summary || summary.todaySchedules.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)] py-3 text-center">
+                Belum ada jadwal mengajar yang terdaftar untuk hari ini.
+              </p>
+            ) : (
+              <div className="divide-y divide-[var(--border-default)]">
+                {summary.todaySchedules.map((sch) => {
+                  const scanHref = `/scan?type=SUBJECT&classroomId=${encodeURIComponent(
+                    sch.classroomId,
+                  )}&subjectId=${encodeURIComponent(sch.subjectId)}&slot=${
+                    sch.slotNumber
+                  }&label=${encodeURIComponent(`${sch.subjectName} • Kelas ${sch.className}`)}`;
+
+                  return (
+                    <div
+                      key={sch.scheduleId}
+                      className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold flex flex-wrap items-center gap-1.5">
+                          <span className="font-mono-tabular text-[var(--accent)]">
+                            {sch.startTime}–{sch.endTime}
+                          </span>
+                          <span>•</span>
+                          <span>
+                            {sch.subjectCode} ({sch.subjectName})
+                          </span>
+                          <span>•</span>
+                          <span>Kelas {sch.className}</span>
+                        </div>
+                        <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
+                          Jam #{sch.slotNumber} • {sch.teacherName}
+                          {sch.roomName ? ` • ${sch.roomName}` : ""}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2 shrink-0">
+                        {sch.isAttended ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--status-present-bg)] text-[var(--status-present)] text-[10px] font-semibold">
+                            <CheckCircle2 className="w-3 h-3" /> Sudah Absen
+                          </span>
+                        ) : sch.isNow ? (
+                          <span className="px-2.5 py-1 rounded-full bg-[var(--status-late-bg)] text-[var(--status-late)] text-[10px] font-semibold">
+                            Berlangsung
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] text-[var(--text-muted)] text-[10px] font-semibold">
+                            Belum Absen
+                          </span>
+                        )}
+                        <Link
+                          href={scanHref}
+                          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-[11px] font-semibold cursor-pointer active:scale-[0.97] transition-transform"
+                        >
+                          <QrCode className="w-3.5 h-3.5" />
+                          <span>{sch.isAttended ? "Buka Scan" : "Mulai Absen"}</span>
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </section>
 
           {/* Early Warning Widget */}

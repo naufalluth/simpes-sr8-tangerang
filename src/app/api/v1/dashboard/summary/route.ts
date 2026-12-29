@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, ne, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import {
@@ -9,8 +9,17 @@ import {
   schoolSettings,
   studentEnrollments,
   students,
+  subjects,
+  teacherSubjectAssignments,
+  teachingSchedules,
   users,
 } from "@/db/schema";
+import {
+  resolveLiveTeachingBeacons,
+  type TodayScheduleInput,
+  type TodaySubjectSessionInput,
+} from "@/modules/identity-access/domain/live-teaching-beacon";
+import { getJakartaNowParts } from "@/modules/identity-access/domain/schedule-conflict";
 import { canReadStudent } from "@/modules/identity-access/domain/scope-authorizer";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
 import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
@@ -27,10 +36,14 @@ export const GET = async () => {
   }
 
   const db = getDb();
-  const todayIso = new Date().toISOString().slice(0, 10);
-  const fourteenDaysAgoIso = new Date(Date.now() - 14 * 86_400_000).toISOString().slice(0, 10);
+  const now = new Date();
+  const jakartaNow = getJakartaNowParts(now);
+  const todayIso = jakartaNow.isoDate;
+  const todayWeekday = jakartaNow.dayOfWeek;
+  const currentTimeHHMM = jakartaNow.timeHHMM;
+  const fourteenDaysAgoIso = new Date(now.getTime() - 14 * 86_400_000).toISOString().slice(0, 10);
 
-  const [[userRow], [activeYear], [settingsRow], enrollmentRows, recentSessions] =
+  const [[userRow], [activeYear], [settingsRow], enrollmentRows, recentSessions, subjectSessionsRaw] =
     await Promise.all([
       db
         .select({
@@ -71,7 +84,137 @@ export const GET = async () => {
         .innerJoin(users, eq(users.id, attendanceSessions.conductedBy))
         .orderBy(desc(attendanceSessions.serverSyncedAt))
         .limit(5),
+      db
+        .select({
+          sessionId: attendanceSessions.id,
+          conductorId: attendanceSessions.conductedBy,
+          conductorName: users.fullName,
+          classroomId: classrooms.id,
+          className: classrooms.name,
+          subjectId: subjects.id,
+          subjectCode: subjects.code,
+          subjectName: subjects.name,
+          sessionSlot: attendanceSessions.sessionSlot,
+          startedAt: attendanceSessions.startedAt,
+          serverSyncedAt: attendanceSessions.serverSyncedAt,
+          recordedCount: sql<number>`count(${attendanceRecords.id})`,
+          presentCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} IN ('PRESENT', 'LATE') then 1 else 0 end), 0)`,
+        })
+        .from(attendanceSessions)
+        .innerJoin(users, eq(users.id, attendanceSessions.conductedBy))
+        .innerJoin(classrooms, eq(classrooms.id, attendanceSessions.classroomId))
+        .innerJoin(subjects, eq(subjects.id, attendanceSessions.subjectId))
+        .leftJoin(
+          attendanceRecords,
+          and(
+            eq(attendanceRecords.sessionId, attendanceSessions.id),
+            eq(attendanceRecords.recordState, "ACTIVE"),
+          ),
+        )
+        .where(
+          and(
+            eq(attendanceSessions.sessionDate, todayIso),
+            eq(attendanceSessions.sessionType, "SUBJECT"),
+            ne(attendanceSessions.syncStatus, "VOIDED"),
+          ),
+        )
+        .groupBy(
+          attendanceSessions.id,
+          attendanceSessions.conductedBy,
+          users.fullName,
+          classrooms.id,
+          classrooms.name,
+          subjects.id,
+          subjects.code,
+          subjects.name,
+          attendanceSessions.sessionSlot,
+          attendanceSessions.startedAt,
+          attendanceSessions.serverSyncedAt,
+        ),
     ]);
+
+  let schedulesToday: TodayScheduleInput[] = [];
+  if (activeYear && todayWeekday >= 1 && todayWeekday <= 6) {
+    schedulesToday = await db
+      .select({
+        scheduleId: teachingSchedules.id,
+        assignmentId: teachingSchedules.assignmentId,
+        teacherId: users.id,
+        teacherName: users.fullName,
+        classroomId: classrooms.id,
+        className: classrooms.name,
+        subjectId: subjects.id,
+        subjectCode: subjects.code,
+        subjectName: subjects.name,
+        dayOfWeek: teachingSchedules.dayOfWeek,
+        slotNumber: teachingSchedules.slotNumber,
+        startTime: teachingSchedules.startTime,
+        endTime: teachingSchedules.endTime,
+        roomName: teachingSchedules.roomName,
+      })
+      .from(teachingSchedules)
+      .innerJoin(
+        teacherSubjectAssignments,
+        eq(teacherSubjectAssignments.id, teachingSchedules.assignmentId),
+      )
+      .innerJoin(users, eq(users.id, teacherSubjectAssignments.userId))
+      .innerJoin(classrooms, eq(classrooms.id, teacherSubjectAssignments.classroomId))
+      .innerJoin(subjects, eq(subjects.id, teacherSubjectAssignments.subjectId))
+      .where(
+        and(
+          eq(teachingSchedules.academicYearId, activeYear.id),
+          eq(teachingSchedules.dayOfWeek, todayWeekday),
+        ),
+      )
+      .orderBy(asc(teachingSchedules.startTime), asc(classrooms.name));
+  }
+
+  const subjectSessionsToday: TodaySubjectSessionInput[] = subjectSessionsRaw.map((row) => ({
+    ...row,
+    recordedCount: Number(row.recordedCount ?? 0),
+    presentCount: Number(row.presentCount ?? 0),
+  }));
+
+  const beaconResult = resolveLiveTeachingBeacons({
+    now,
+    currentTimeHHMM,
+    schedulesToday,
+    subjectSessionsToday,
+  });
+
+  const attendedKeySet = new Set(
+    subjectSessionsToday.map(
+      (s) => `${s.classroomId}:${s.subjectId}:${s.sessionSlot}`,
+    ),
+  );
+
+  const isLeaderView =
+    authContext.roles.includes("ADMIN") ||
+    authContext.roles.includes("WAKASEK_KURIKULUM");
+  const ownSchedules = schedulesToday.filter((s) => s.teacherId === user.id);
+  const visibleSchedules =
+    ownSchedules.length > 0
+      ? ownSchedules
+      : isLeaderView
+        ? schedulesToday.slice(0, 12)
+        : [];
+
+  const todaySchedules = visibleSchedules.map((s) => ({
+    scheduleId: s.scheduleId,
+    teacherId: s.teacherId,
+    teacherName: s.teacherName,
+    classroomId: s.classroomId,
+    className: s.className,
+    subjectId: s.subjectId,
+    subjectCode: s.subjectCode,
+    subjectName: s.subjectName,
+    slotNumber: s.slotNumber,
+    startTime: s.startTime,
+    endTime: s.endTime,
+    roomName: s.roomName,
+    isAttended: attendedKeySet.has(`${s.classroomId}:${s.subjectId}:${s.slotNumber}`),
+    isNow: s.startTime <= currentTimeHHMM && currentTimeHHMM < s.endTime,
+  }));
 
   const scopedStudentIds = enrollmentRows
     .filter((row) =>
@@ -160,6 +303,13 @@ export const GET = async () => {
       pendingApprovalsCount: Number(pendingRow?.count ?? 0),
       earlyWarningCount,
     },
+    liveTeaching: {
+      serverTimeWibLabel: jakartaNow.displayLabel,
+      isoDate: todayIso,
+      activeClasses: beaconResult.activeClasses,
+      nextUpcomingSlot: beaconResult.nextUpcomingSlot,
+    },
+    todaySchedules,
     recentSessions,
   });
 };

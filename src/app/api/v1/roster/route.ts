@@ -13,14 +13,14 @@ import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastr
 import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 
 const DEMO_ROSTER = [
-  { studentId: "11111111-1111-4111-a111-000000000001", qrToken: "demo_qr_0001", shortName: "Ahmad F.", className: "VII-A", careGroupId: "A-01" },
-  { studentId: "11111111-1111-4111-a111-000000000002", qrToken: "demo_qr_0002", shortName: "Siti N.", className: "VII-A", careGroupId: "A-01" },
-  { studentId: "11111111-1111-4111-a111-000000000003", qrToken: "demo_qr_0003", shortName: "Rizky P.", className: "VII-B", careGroupId: "A-01" },
-  { studentId: "11111111-1111-4111-a111-000000000004", qrToken: "demo_qr_0004", shortName: "Dewi A.", className: "VII-B", careGroupId: "A-01" },
-  { studentId: "11111111-1111-4111-a111-000000000005", qrToken: "demo_qr_0005", shortName: "M. Fajar S.", className: "VIII-A", careGroupId: "A-01" },
-  { studentId: "11111111-1111-4111-a111-000000000006", qrToken: "demo_qr_0006", shortName: "Nadia L.", className: "VIII-A", careGroupId: "A-01" },
-  { studentId: "11111111-1111-4111-a111-000000000007", qrToken: "demo_qr_0007", shortName: "Budi H.", className: "VIII-B", careGroupId: "A-01" },
-  { studentId: "11111111-1111-4111-a111-000000000008", qrToken: "demo_qr_0008", shortName: "Rina A.", className: "VIII-B", careGroupId: "A-01" },
+  { studentId: "11111111-1111-4111-a111-000000000001", qrToken: "demo_qr_0001", shortName: "Ahmad F.", classroomId: "demo-cls-7a", className: "VII-A", careGroupId: "A-01" },
+  { studentId: "11111111-1111-4111-a111-000000000002", qrToken: "demo_qr_0002", shortName: "Siti N.", classroomId: "demo-cls-7a", className: "VII-A", careGroupId: "A-01" },
+  { studentId: "11111111-1111-4111-a111-000000000003", qrToken: "demo_qr_0003", shortName: "Rizky P.", classroomId: "demo-cls-7b", className: "VII-B", careGroupId: "A-01" },
+  { studentId: "11111111-1111-4111-a111-000000000004", qrToken: "demo_qr_0004", shortName: "Dewi A.", classroomId: "demo-cls-7b", className: "VII-B", careGroupId: "A-01" },
+  { studentId: "11111111-1111-4111-a111-000000000005", qrToken: "demo_qr_0005", shortName: "M. Fajar S.", classroomId: "demo-cls-8a", className: "VIII-A", careGroupId: "A-01" },
+  { studentId: "11111111-1111-4111-a111-000000000006", qrToken: "demo_qr_0006", shortName: "Nadia L.", classroomId: "demo-cls-8a", className: "VIII-A", careGroupId: "A-01" },
+  { studentId: "11111111-1111-4111-a111-000000000007", qrToken: "demo_qr_0007", shortName: "Budi H.", classroomId: "demo-cls-8b", className: "VIII-B", careGroupId: "A-01" },
+  { studentId: "11111111-1111-4111-a111-000000000008", qrToken: "demo_qr_0008", shortName: "Rina A.", classroomId: "demo-cls-8b", className: "VIII-B", careGroupId: "A-01" },
 ];
 
 export const GET = async () => {
@@ -103,6 +103,7 @@ export const GET = async () => {
         studentId: row.studentId,
         qrToken: row.qrToken,
         shortName: row.shortName,
+        classroomId: row.classroomId,
         className: row.className,
         careGroupId: row.careGroupId,
       }));

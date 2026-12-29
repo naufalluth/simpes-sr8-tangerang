@@ -146,6 +146,33 @@ export const teacherSubjectAssignments = sqliteTable(
   ],
 );
 
+export const teachingSchedules = sqliteTable(
+  "teaching_schedules",
+  {
+    id: uuidPk(),
+    academicYearId: text("academic_year_id")
+      .notNull()
+      .references(() => academicYears.id, { onDelete: "restrict" }),
+    assignmentId: text("assignment_id")
+      .notNull()
+      .references(() => teacherSubjectAssignments.id, { onDelete: "cascade" }),
+    dayOfWeek: integer("day_of_week").notNull(), // 1 = Senin .. 6 = Sabtu
+    slotNumber: integer("slot_number").notNull(), // Jam ke-1..N
+    startTime: text("start_time").notNull(), // "HH:MM"
+    endTime: text("end_time").notNull(), // "HH:MM"
+    roomName: text("room_name"),
+    sourceApp: text("source_app").notNull().default("simpes-core"),
+    createdAt: nowTs("created_at"),
+  },
+  (t) => [
+    check("chk_teaching_day_of_week", sql`${t.dayOfWeek} BETWEEN 1 AND 6`),
+    check("chk_teaching_slot_number", sql`${t.slotNumber} >= 1`),
+    check("chk_teaching_time_range", sql`${t.endTime} > ${t.startTime}`),
+    index("idx_teaching_schedule_year_day").on(t.academicYearId, t.dayOfWeek, t.startTime),
+    index("idx_teaching_schedule_assignment").on(t.assignmentId, t.dayOfWeek),
+  ],
+);
+
 export const counselorScopeAssignments = sqliteTable(
   "counselor_scope_assignments",
   {

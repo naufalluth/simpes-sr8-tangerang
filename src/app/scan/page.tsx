@@ -7,11 +7,13 @@ import {
   CloudUpload,
   Loader2,
   MapPin,
+  Radio,
   RefreshCw,
   UserCheck,
 } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Drawer } from "vaul";
 import { QrCameraViewport } from "@/components/attendance/qr-camera-viewport";
@@ -72,12 +74,28 @@ const captureCurrentGps = (): Promise<{
     );
   });
 
-export default function ScanAttendancePage() {
+function ScanAttendanceContent() {
+  const searchParams = useSearchParams();
+  const initialTypeParam = searchParams.get("type");
+  const initialClassroomId = searchParams.get("classroomId");
+  const initialSubjectId = searchParams.get("subjectId");
+  const initialSlotParam = Number(searchParams.get("slot") ?? "1");
+  const initialLabel = searchParams.get("label");
+  const hasScheduleContext =
+    initialTypeParam === "SUBJECT" && Boolean(initialClassroomId) && Boolean(initialSubjectId);
+
   const [roster, setRoster] = useState<OfflineRosterStudent[]>([]);
   const [scans, setScans] = useState<OfflineAttendanceScan[]>([]);
   const [sessionId, setSessionId] = useState<string>("");
-  const [sessionType, setSessionType] = useState<"DAILY_IN" | "DAILY_OUT" | "SUBJECT">("DAILY_IN");
-  const [sessionSlot, setSessionSlot] = useState<number>(1);
+  const [sessionType, setSessionType] = useState<"DAILY_IN" | "DAILY_OUT" | "SUBJECT">(
+    hasScheduleContext ? "SUBJECT" : "DAILY_IN",
+  );
+  const [sessionSlot, setSessionSlot] = useState<number>(
+    Number.isFinite(initialSlotParam) && initialSlotParam >= 1 ? initialSlotParam : 1,
+  );
+  const [classroomId] = useState<string | null>(hasScheduleContext ? initialClassroomId : null);
+  const [subjectId] = useState<string | null>(hasScheduleContext ? initialSubjectId : null);
+  const [scheduleLabel] = useState<string | null>(hasScheduleContext ? initialLabel : null);
   const [filter, setFilter] = useState<"missing" | "done">("missing");
   const [flashState, setFlashState] = useState<"idle" | "ok" | "warn">("idle");
   const [gpsStatus, setGpsStatus] = useState<string>("Mengambil GPS...");
@@ -88,11 +106,17 @@ export default function ScanAttendancePage() {
   const loadLocalAndSyncRoster = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
 
-    // 1. Ensure active local draft session exists in IndexedDB
+    // 1. Ensure active local draft session exists in IndexedDB (scoped by sessionType/classroom/subject)
     let draft = await offlineDb.sessionDrafts
       .where("sessionDate")
       .equals(today)
-      .filter((d) => !d.synced)
+      .filter(
+        (d) =>
+          !d.synced &&
+          d.sessionType === (hasScheduleContext ? "SUBJECT" : "DAILY_IN") &&
+          (d.classroomId ?? null) === (hasScheduleContext ? initialClassroomId : null) &&
+          (d.subjectId ?? null) === (hasScheduleContext ? initialSubjectId : null),
+      )
       .first();
 
     if (!draft) {
@@ -100,8 +124,10 @@ export default function ScanAttendancePage() {
       setGpsStatus(gps ? `GPS Aktif (±${Math.round(gps.accuracyMeters)}m)` : "GPS Nonaktif");
       draft = {
         clientSessionId: crypto.randomUUID(),
-        sessionType: "DAILY_IN",
+        sessionType: hasScheduleContext ? "SUBJECT" : "DAILY_IN",
         sessionDate: today,
+        classroomId: hasScheduleContext ? (initialClassroomId ?? undefined) : undefined,
+        subjectId: hasScheduleContext ? (initialSubjectId ?? undefined) : undefined,
         startedAtIso: new Date().toISOString(),
         startLat: gps?.lat,
         startLng: gps?.lng,
@@ -142,11 +168,19 @@ export default function ScanAttendancePage() {
     } catch {
       // Offline mode: keep IndexedDB cached roster
     }
-  }, []);
+  }, [hasScheduleContext, initialClassroomId, initialSubjectId]);
 
   useEffect(() => {
     loadLocalAndSyncRoster();
   }, [loadLocalAndSyncRoster]);
+
+  const effectiveRoster = useMemo(
+    () =>
+      classroomId
+        ? roster.filter((s) => s.classroomId === classroomId)
+        : roster,
+    [roster, classroomId],
+  );
 
   const scannedMap = useMemo(
     () => new Map(scans.map((s) => [s.studentId, s])),
@@ -154,12 +188,12 @@ export default function ScanAttendancePage() {
   );
 
   const missingStudents = useMemo(
-    () => roster.filter((s) => !scannedMap.has(s.studentId)),
-    [roster, scannedMap],
+    () => effectiveRoster.filter((s) => !scannedMap.has(s.studentId)),
+    [effectiveRoster, scannedMap],
   );
   const doneStudents = useMemo(
-    () => roster.filter((s) => scannedMap.has(s.studentId)),
-    [roster, scannedMap],
+    () => effectiveRoster.filter((s) => scannedMap.has(s.studentId)),
+    [effectiveRoster, scannedMap],
   );
 
   const triggerFlash = (state: "ok" | "warn") => {
@@ -227,16 +261,16 @@ export default function ScanAttendancePage() {
 
   const handleQrToken = useCallback(
     async (qrToken: string) => {
-      const matched = roster.find((s) => s.qrToken === qrToken);
+      const matched = effectiveRoster.find((s) => s.qrToken === qrToken);
       if (!matched) {
         triggerFlash("warn");
         playFeedbackBeep("warn");
-        toast.error("QR tidak dikenali atau di luar otoritas Anda.");
+        toast.error("QR tidak dikenali atau di luar kelas/otoritas Anda.");
         return;
       }
       await recordStudentLocally(matched, "QR_SCAN");
     },
-    [roster, recordStudentLocally],
+    [effectiveRoster, recordStudentLocally],
   );
 
   const handleSimulateNextScan = async () => {
@@ -268,6 +302,8 @@ export default function ScanAttendancePage() {
           sessionType,
           sessionDate: draft?.sessionDate ?? new Date().toISOString().slice(0, 10),
           sessionSlot,
+          classroomId: sessionType === "SUBJECT" ? classroomId : null,
+          subjectId: sessionType === "SUBJECT" ? subjectId : null,
           startedAtIso: draft?.startedAtIso ?? new Date().toISOString(),
           clientSubmittedAtIso: new Date().toISOString(),
           gps: syncGps,
@@ -298,7 +334,10 @@ export default function ScanAttendancePage() {
     }
   };
 
-  const progressPct = roster.length > 0 ? Math.round((doneStudents.length / roster.length) * 100) : 0;
+  const progressPct =
+    effectiveRoster.length > 0
+      ? Math.round((doneStudents.length / effectiveRoster.length) * 100)
+      : 0;
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] flex flex-col">
@@ -324,13 +363,31 @@ export default function ScanAttendancePage() {
         </span>
       </header>
 
+      {/* Active Teaching Schedule Beacon Banner */}
+      {hasScheduleContext ? (
+        <div className="max-w-5xl w-full mx-auto px-4 pt-3">
+          <div className="rounded-xl border border-[var(--status-present)]/30 bg-[var(--status-present-bg)] px-3.5 py-2.5 flex items-center gap-2 text-xs text-[var(--status-present)]">
+            <Radio className="w-4 h-4 shrink-0 animate-pulse" />
+            <div className="min-w-0">
+              <strong className="font-bold">
+                Sedang Mengajar: {scheduleLabel ?? "Sesi Mata Pelajaran"} • Jam #{sessionSlot}
+              </strong>
+              <span className="ml-1.5 opacity-90">
+                — Sinkronisasi absen ini otomatis menyalakan Live Beacon di Dashboard.
+              </span>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       {/* Dynamic Session Context Selector */}
       <div className="max-w-5xl w-full mx-auto px-4 pt-3 flex flex-wrap gap-2">
         <select
           aria-label="Pilih Jenis Sesi"
           value={sessionType}
+          disabled={hasScheduleContext}
           onChange={(e) => setSessionType(e.target.value as typeof sessionType)}
-          className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)]"
+          className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] disabled:opacity-75"
         >
           <option value="DAILY_IN">Harian — Masuk Pagi</option>
           <option value="DAILY_OUT">Harian — Pulang</option>
@@ -340,10 +397,11 @@ export default function ScanAttendancePage() {
           <select
             aria-label="Pilih Jam Pelajaran"
             value={sessionSlot}
+            disabled={hasScheduleContext}
             onChange={(e) => setSessionSlot(Number(e.target.value))}
-            className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)]"
+            className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] disabled:opacity-75"
           >
-            {[1, 2, 3, 4, 5, 6].map((slot) => (
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((slot) => (
               <option key={slot} value={slot}>
                 Jam Pelajaran #{slot}
               </option>
@@ -380,7 +438,7 @@ export default function ScanAttendancePage() {
         <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4 flex flex-col gap-3">
           <div className="flex items-center justify-between">
             <strong className="text-sm font-mono-tabular">
-              {doneStudents.length} / {roster.length} Siswa Tercatat
+              {doneStudents.length} / {effectiveRoster.length} Siswa Tercatat
             </strong>
             <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--status-late-bg)] text-[var(--status-late)] text-[11px] font-semibold">
               <AlertTriangle className="w-3 h-3" /> Draf Lokal
@@ -548,5 +606,19 @@ export default function ScanAttendancePage() {
         </Drawer.Portal>
       </Drawer.Root>
     </div>
+  );
+}
+
+export default function ScanAttendancePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen flex items-center justify-center bg-[var(--bg-canvas)] text-xs text-[var(--text-muted)]">
+          Memuat Scanner QR Absensi...
+        </div>
+      }
+    >
+      <ScanAttendanceContent />
+    </Suspense>
   );
 }

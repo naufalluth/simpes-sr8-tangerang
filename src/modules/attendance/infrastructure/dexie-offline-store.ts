@@ -7,6 +7,7 @@ export interface OfflineRosterStudent {
   studentId: string;
   qrToken: string;
   shortName: string;
+  classroomId?: string;
   className: string;
   careGroupId: string | null;
 }
