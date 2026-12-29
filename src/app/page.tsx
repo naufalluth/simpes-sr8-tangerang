@@ -56,13 +56,12 @@ export default function HomePage() {
           >
             <QrCode className="w-4 h-4" /> Scan Absensi QR
           </Link>
-          <button
-            type="button"
-            onClick={() => toast.info("Direktori 200 Siswa & Profil 360° siap dihubungkan")}
+          <Link
+            href="/students"
             className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-[0.97] transition-transform"
           >
             <Users className="w-4 h-4" /> Peserta Didik
-          </button>
+          </Link>
         </nav>
 
         <div className="mt-auto pt-4 border-t border-[var(--border-default)] text-xs text-[var(--text-muted)]">
@@ -158,6 +157,12 @@ export default function HomePage() {
               >
                 <QrCode className="w-4 h-4" /> Buka Scanner QR (Offline PWA)
               </Link>
+              <Link
+                href="/students"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
+              >
+                <Users className="w-4 h-4" /> Direktori &amp; Profil 360°
+              </Link>
               <button
                 type="button"
                 onClick={() => toast.success("Sonner toast aktif — Emil Kowalski motion ready!")}
@@ -180,14 +185,13 @@ export default function HomePage() {
           >
             <Home className="w-4 h-4" />
           </button>
-          <button
-            type="button"
+          <Link
+            href="/students"
             aria-label="Peserta Didik"
-            onClick={() => toast.info("Halaman Direktori & Profil 360°")}
             className="w-11 h-11 rounded-full flex items-center justify-center cursor-pointer active:scale-95"
           >
             <Users className="w-4 h-4" />
-          </button>
+          </Link>
           <Link
             href="/scan"
             className="h-11 px-4 rounded-full text-xs font-bold text-[var(--accent-fg)] inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
