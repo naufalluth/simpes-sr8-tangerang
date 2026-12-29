@@ -6,6 +6,7 @@ import {
   KeyRound,
   MapPin,
   RefreshCcw,
+  School,
   ScrollText,
   ShieldAlert,
   SlidersHorizontal,
@@ -16,12 +17,13 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AuditLogPanel } from "@/components/admin/audit-log-panel";
+import { ClassroomsAndAssignmentsPanel } from "@/components/admin/classrooms-and-assignments-panel";
 import { PermissionMatrixPanel } from "@/components/admin/permission-matrix-panel";
 import { StaffAndAcademicPanel } from "@/components/admin/staff-and-academic-panel";
 import { StudentOnboardingPanel } from "@/components/admin/student-onboarding-panel";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
 
-type AdminTab = "csv" | "qr" | "staff" | "matrix" | "settings" | "integrations" | "audit";
+type AdminTab = "csv" | "classrooms" | "qr" | "staff" | "matrix" | "settings" | "integrations" | "audit";
 
 export default function AdminPanelPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("csv");
@@ -124,6 +126,7 @@ export default function AdminPanelPage() {
 
   const TABS: Array<{ id: AdminTab; label: string; icon: typeof Upload }> = [
     { id: "csv", label: "Tambah & Impor Siswa", icon: FileSpreadsheet },
+    { id: "classrooms", label: "Rombel & Guru", icon: School },
     { id: "qr", label: "Revoke Kartu QR", icon: RefreshCcw },
     { id: "staff", label: "Staf & TA", icon: Users },
     { id: "matrix", label: "Matriks Izin", icon: SlidersHorizontal },
@@ -146,7 +149,7 @@ export default function AdminPanelPage() {
           <div>
             <h1 className="font-bold text-sm lg:text-base leading-tight">Panel Admin SR 8</h1>
             <p className="text-[11px] text-[var(--text-muted)]">
-              Impor CSV, Invalidasi Kartu QR, Otoritas Guru &amp; Geofencing
+              Tambah &amp; Impor Siswa, Rombel &amp; Guru, Kartu QR &amp; Geofencing
             </p>
           </div>
         </div>
@@ -383,6 +386,20 @@ export default function AdminPanelPage() {
 
         {/* TAB 8: DYNAMIC PERMISSION MATRIX */}
         {activeTab === "matrix" ? <PermissionMatrixPanel /> : null}
+
+        {/* TAB 9: CLASSROOMS, HOMEROOM & SUBJECT TEACHER ASSIGNMENTS */}
+        {activeTab === "classrooms" ? (
+          <ClassroomsAndAssignmentsPanel
+            students={students}
+            onChanged={async () => {
+              const stuRes = await fetch("/api/v1/students");
+              if (stuRes.ok) {
+                const d = (await stuRes.json()) as { students: StudentDirectoryItem[] };
+                setStudents(d.students);
+              }
+            }}
+          />
+        ) : null}
       </main>
     </div>
   );
