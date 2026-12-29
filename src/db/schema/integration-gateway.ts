@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   check,
+  date,
   index,
   inet,
   integer,
@@ -9,10 +10,12 @@ import {
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
   varchar,
 } from "drizzle-orm/pg-core";
 import { users } from "./identity-access";
+import { students } from "./student-registry";
 
 export const integrationClients = pgTable(
   "integration_clients",
@@ -78,5 +81,69 @@ export const auditLogs = pgTable(
     index("idx_audit_created_at").on(t.createdAt),
     index("idx_audit_entity").on(t.entityType, t.entityId),
     index("idx_audit_actor").on(t.actorType, t.actorId),
+  ],
+);
+
+export const webhookSubscriptions = pgTable("webhook_subscriptions", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  clientId: uuid("client_id")
+    .notNull()
+    .references(() => integrationClients.id, { onDelete: "restrict" }),
+  targetUrl: text("target_url").notNull(),
+  eventTypes: text("event_types").array().notNull(),
+  signingSecret: varchar("signing_secret", { length: 128 }).notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const webhookOutbox = pgTable(
+  "webhook_outbox",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    eventType: varchar("event_type", { length: 60 }).notNull(),
+    payload: jsonb("payload").notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("PENDING"),
+    attemptCount: integer("attempt_count").notNull().default(0),
+    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    lastError: text("last_error"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (t) => [
+    check(
+      "chk_webhook_outbox_status",
+      sql`${t.status} IN ('PENDING', 'DELIVERED', 'FAILED')`,
+    ),
+    index("idx_webhook_outbox_pending")
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} = 'PENDING'`),
+  ],
+);
+
+export const notificationLogs = pgTable(
+  "notification_logs",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "restrict" }),
+    triggerType: varchar("trigger_type", { length: 30 }).notNull(),
+    triggerDate: date("trigger_date").notNull(),
+    channel: varchar("channel", { length: 20 }).notNull(),
+    recipient: varchar("recipient", { length: 150 }).notNull(),
+    status: varchar("status", { length: 20 }).notNull().default("SENT"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "chk_notif_trigger_type",
+      sql`${t.triggerType} IN ('ABSENT_DAILY', 'RISK_HIGH_14D')`,
+    ),
+    check("chk_notif_channel", sql`${t.channel} IN ('EMAIL', 'WHATSAPP', 'LOG')`),
+    uniqueIndex("uq_notification_daily_dedup").on(
+      t.studentId,
+      t.triggerType,
+      t.triggerDate,
+    ),
   ],
 );

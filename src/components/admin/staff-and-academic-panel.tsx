@@ -39,6 +39,28 @@ export const StaffAndAcademicPanel = ({
   const [startDate, setStartDate] = useState("2027-01-04");
   const [endDate, setEndDate] = useState("2027-06-19");
 
+  const [parentUserId, setParentUserId] = useState("00000000-0000-4000-a000-000000000099");
+  const [parentStudentId, setParentStudentId] = useState(students[0]?.id ?? "");
+  const [relationship, setRelationship] = useState("Ayah / Wali");
+
+  useEffect(() => {
+    if (!parentStudentId && students[0]) setParentStudentId(students[0].id);
+  }, [students, parentStudentId]);
+
+  const handleLinkParent = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/v1/admin/parent-links", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ parentUserId, studentId: parentStudentId, relationship }),
+    });
+    if (!res.ok) {
+      toast.error("Gagal menautkan akun Orang Tua ke siswa.");
+      return;
+    }
+    toast.success("Akun Orang Tua berhasil ditautkan ke peserta didik (Portal /parent aktif).");
+  };
+
   useEffect(() => {
     if (!statusStudentId && students[0]) setStatusStudentId(students[0].id);
   }, [students, statusStudentId]);
@@ -247,6 +269,49 @@ export const StaffAndAcademicPanel = ({
           className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97]"
         >
           <CalendarPlus className="w-3.5 h-3.5" /> Buka &amp; Aktifkan Semester
+        </button>
+      </form>
+
+      {/* 4. Penautan Akun Orang Tua <-> Siswa (Fase 3) */}
+      <form
+        onSubmit={handleLinkParent}
+        className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3"
+      >
+        <h2 className="font-bold text-sm">Tautkan Akun Orang Tua ↔ Siswa (Portal /parent)</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+          <input
+            type="text"
+            required
+            placeholder="UUID Akun Orang Tua"
+            value={parentUserId}
+            onChange={(e) => setParentUserId(e.target.value)}
+            className="px-3 py-2 text-xs font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          />
+          <select
+            value={parentStudentId}
+            onChange={(e) => setParentStudentId(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          >
+            {students.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.studentUniqueId} — {s.fullName}
+              </option>
+            ))}
+          </select>
+          <input
+            type="text"
+            required
+            placeholder="Hubungan (Ayah/Ibu/Wali)"
+            value={relationship}
+            onChange={(e) => setRelationship(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          />
+        </div>
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97]"
+        >
+          Tautkan Orang Tua
         </button>
       </form>
     </div>

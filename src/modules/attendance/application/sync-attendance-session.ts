@@ -6,6 +6,7 @@ import {
   attendanceSessions,
   schoolSettings,
   students,
+  webhookOutbox,
 } from "@/db/schema";
 import {
   adjustScannedTimestamp,
@@ -188,6 +189,21 @@ export const syncAttendanceSessionToDb = async (
   }
 
   const skippedDuplicates = validRows.length - syncedCount;
+
+  // Non-blocking Transactional Outbox event for cloud satellite apps (0ms external call)
+  if (syncedCount > 0) {
+    await db.insert(webhookOutbox).values({
+      eventType: "attendance.session.synced",
+      payload: {
+        clientSessionId: input.clientSessionId,
+        sessionDate: input.sessionDate,
+        sessionType: input.sessionType,
+        syncedCount,
+        syncStatus,
+      },
+      status: "PENDING",
+    });
+  }
 
   return {
     status: 200,
