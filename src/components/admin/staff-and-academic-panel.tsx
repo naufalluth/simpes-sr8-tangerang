@@ -1,0 +1,254 @@
+"use client";
+
+import { CalendarPlus, UserCheck, UserX } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
+
+interface StaffRow {
+  id: string;
+  email: string;
+  fullName: string;
+  nipOrCode: string | null;
+  isActive: boolean;
+}
+
+interface AcademicYearRow {
+  id: string;
+  name: string;
+  semester: string;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+}
+
+export const StaffAndAcademicPanel = ({
+  students,
+}: {
+  students: StudentDirectoryItem[];
+}) => {
+  const [staff, setStaff] = useState<StaffRow[]>([]);
+  const [years, setYears] = useState<AcademicYearRow[]>([]);
+  const [statusStudentId, setStatusStudentId] = useState(students[0]?.id ?? "");
+  const [newStudentStatus, setNewStudentStatus] = useState<
+    "ACTIVE" | "GRADUATED" | "TRANSFERRED" | "INACTIVE"
+  >("TRANSFERRED");
+
+  const [yearName, setYearName] = useState("2026/2027");
+  const [semester, setSemester] = useState<"GANJIL" | "GENAP">("GENAP");
+  const [startDate, setStartDate] = useState("2027-01-04");
+  const [endDate, setEndDate] = useState("2027-06-19");
+
+  useEffect(() => {
+    if (!statusStudentId && students[0]) setStatusStudentId(students[0].id);
+  }, [students, statusStudentId]);
+
+  useEffect(() => {
+    const load = async () => {
+      const [uRes, yRes] = await Promise.all([
+        fetch("/api/v1/admin/users"),
+        fetch("/api/v1/admin/academic-years"),
+      ]);
+      if (uRes.ok) {
+        const u = (await uRes.json()) as { users: StaffRow[] };
+        setStaff(u.users);
+      }
+      if (yRes.ok) {
+        const y = (await yRes.json()) as { academicYears: AcademicYearRow[] };
+        setYears(y.academicYears);
+      }
+    };
+    load();
+  }, []);
+
+  const toggleStaffActive = async (row: StaffRow) => {
+    const nextActive = !row.isActive;
+    const res = await fetch("/api/v1/admin/users", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId: row.id, isActive: nextActive }),
+    });
+    if (!res.ok) {
+      toast.error("Gagal memperbarui status akun staf.");
+      return;
+    }
+    setStaff((prev) =>
+      prev.map((u) => (u.id === row.id ? { ...u, isActive: nextActive } : u)),
+    );
+    toast.success(
+      nextActive
+        ? `Akun ${row.fullName} diaktifkan kembali.`
+        : `Akun ${row.fullName} dinonaktifkan (cache HP akan terhapus otomatis).`,
+    );
+  };
+
+  const handleUpdateStudentStatus = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!statusStudentId) return;
+    const res = await fetch(`/api/v1/admin/students/${statusStudentId}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: newStudentStatus }),
+    });
+    if (!res.ok) {
+      toast.error("Gagal memperbarui status peserta didik.");
+      return;
+    }
+    toast.success(`Status peserta didik diubah menjadi ${newStudentStatus}.`);
+  };
+
+  const handleCreateAcademicYear = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/v1/admin/academic-years", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: yearName,
+        semester,
+        startDate,
+        endDate,
+        activateNow: true,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      toast.error(data.error ?? "Gagal membuka Tahun Ajaran baru.");
+      return;
+    }
+    setYears((prev) => [
+      data.academicYear as AcademicYearRow,
+      ...prev.map((y) => ({ ...y, isActive: false })),
+    ]);
+    toast.success(`Tahun Ajaran ${yearName} (${semester}) aktif.`);
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Manajemen Aktivasi Staf */}
+      <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
+        <h2 className="font-bold text-sm">Manajemen Akun Staf (Aktivasi / Nonaktif)</h2>
+        <div className="divide-y divide-[var(--border-default)]">
+          {staff.map((row) => (
+            <div key={row.id} className="py-2.5 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-semibold text-sm truncate">{row.fullName}</div>
+                <div className="text-xs text-[var(--text-muted)] font-mono-tabular">
+                  {row.email} • {row.nipOrCode ?? "-"}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => toggleStaffActive(row)}
+                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer active:scale-95 shrink-0 ${
+                  row.isActive
+                    ? "bg-[var(--status-present-bg)] text-[var(--status-present)]"
+                    : "bg-[var(--status-absent-bg)] text-[var(--status-absent)]"
+                }`}
+              >
+                {row.isActive ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
+                {row.isActive ? "Aktif" : "Nonaktif"}
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 2. Ubah Status Keaktifan Siswa */}
+      <form
+        onSubmit={handleUpdateStudentStatus}
+        className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3"
+      >
+        <h2 className="font-bold text-sm">Status Keaktifan Peserta Didik (Mutasi / Lulus)</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <select
+            value={statusStudentId}
+            onChange={(e) => setStatusStudentId(e.target.value)}
+            className="px-3 py-2 text-sm rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          >
+            {students.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.studentUniqueId} — {s.fullName}
+              </option>
+            ))}
+          </select>
+          <select
+            value={newStudentStatus}
+            onChange={(e) => setNewStudentStatus(e.target.value as typeof newStudentStatus)}
+            className="px-3 py-2 text-sm rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          >
+            <option value="ACTIVE">ACTIVE (Aktif)</option>
+            <option value="TRANSFERRED">TRANSFERRED (Mutasi Keluar)</option>
+            <option value="GRADUATED">GRADUATED (Lulus)</option>
+            <option value="INACTIVE">INACTIVE (Nonaktif)</option>
+          </select>
+        </div>
+        <button
+          type="submit"
+          className="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97]"
+        >
+          Simpan Status Siswa
+        </button>
+      </form>
+
+      {/* 3. Tahun Ajaran & Semester Aktif */}
+      <form
+        onSubmit={handleCreateAcademicYear}
+        className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3"
+      >
+        <h2 className="font-bold text-sm">Tahun Ajaran &amp; Semester Aktif</h2>
+        <div className="flex flex-wrap gap-2">
+          {years.map((y) => (
+            <span
+              key={y.id}
+              className={`px-3 py-1 rounded-full text-xs font-semibold font-mono-tabular ${
+                y.isActive
+                  ? "bg-[var(--status-present-bg)] text-[var(--status-present)]"
+                  : "bg-[var(--bg-subtle)] text-[var(--text-muted)]"
+              }`}
+            >
+              {y.name} {y.semester} {y.isActive ? "• AKTIF" : ""}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <input
+            type="text"
+            required
+            placeholder="2026/2027"
+            value={yearName}
+            onChange={(e) => setYearName(e.target.value)}
+            className="px-3 py-2 text-xs font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          />
+          <select
+            value={semester}
+            onChange={(e) => setSemester(e.target.value as "GANJIL" | "GENAP")}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          >
+            <option value="GANJIL">GANJIL</option>
+            <option value="GENAP">GENAP</option>
+          </select>
+          <input
+            type="date"
+            required
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          />
+          <input
+            type="date"
+            required
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          />
+        </div>
+        <button
+          type="submit"
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97]"
+        >
+          <CalendarPlus className="w-3.5 h-3.5" /> Buka &amp; Aktifkan Semester
+        </button>
+      </form>
+    </div>
+  );
+};

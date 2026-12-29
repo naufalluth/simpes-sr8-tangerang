@@ -45,6 +45,12 @@ export const AppProviders = ({ children }: { children: ReactNode }) => {
     window.localStorage.setItem("simpes_accent", accent);
   }, [theme, accent]);
 
+  useEffect(() => {
+    if ("serviceWorker" in navigator && process.env.NODE_ENV === "production") {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
+  }, []);
+
   const toggleTheme = () => setThemeState((prev) => (prev === "light" ? "dark" : "light"));
 
   return (

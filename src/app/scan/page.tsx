@@ -76,6 +76,9 @@ export default function ScanAttendancePage() {
   const [roster, setRoster] = useState<OfflineRosterStudent[]>([]);
   const [scans, setScans] = useState<OfflineAttendanceScan[]>([]);
   const [sessionId, setSessionId] = useState<string>("");
+  const [sessionType, setSessionType] = useState<"DAILY_IN" | "DAILY_OUT" | "CARE_SHIFT" | "SUBJECT">("CARE_SHIFT");
+  const [shiftCode, setShiftCode] = useState<"SHIFT_1" | "SHIFT_2" | "SHIFT_3">("SHIFT_2");
+  const [sessionSlot, setSessionSlot] = useState<number>(1);
   const [filter, setFilter] = useState<"missing" | "done">("missing");
   const [flashState, setFlashState] = useState<"idle" | "ok" | "warn">("idle");
   const [gpsStatus, setGpsStatus] = useState<string>("Mengambil GPS...");
@@ -167,7 +170,12 @@ export default function ScanAttendancePage() {
   };
 
   const recordStudentLocally = useCallback(
-    async (student: OfflineRosterStudent, method: "QR_SCAN" | "MANUAL_FALLBACK") => {
+    async (
+      student: OfflineRosterStudent,
+      method: "QR_SCAN" | "MANUAL_FALLBACK",
+      status: OfflineAttendanceScan["status"] = "PRESENT",
+      notes?: string,
+    ) => {
       if (!sessionId) return;
 
       if (scannedMap.has(student.studentId)) {
@@ -181,9 +189,10 @@ export default function ScanAttendancePage() {
         clientScanId: crypto.randomUUID(),
         clientSessionId: sessionId,
         studentId: student.studentId,
-        status: "PRESENT",
+        status,
         method,
         scannedAtIso: new Date().toISOString(),
+        notes,
       };
 
       await offlineDb.scanEntries.put(newEntry);
@@ -191,11 +200,32 @@ export default function ScanAttendancePage() {
       triggerFlash("ok");
       playFeedbackBeep("ok");
       toast.success(
-        `${method === "MANUAL_FALLBACK" ? "Manual" : "Hadir"} — ${student.shortName} (${student.className})`,
+        `${status === "PRESENT" ? (method === "MANUAL_FALLBACK" ? "Manual" : "Hadir") : status} — ${student.shortName} (${student.className})`,
       );
     },
     [scannedMap, sessionId],
   );
+
+  const handleMarkNonPresent = async (student: OfflineRosterStudent) => {
+    const choice = window.prompt(
+      `Tandai status ${student.shortName} — ketik S (Sakit), I (Izin), D (Dispensasi), atau A (Alpha):`,
+      "S",
+    );
+    if (!choice) return;
+    const map: Record<string, OfflineAttendanceScan["status"]> = {
+      S: "SICK",
+      I: "EXCUSED",
+      D: "DISPENSATION",
+      A: "ABSENT",
+    };
+    const status = map[choice.trim().toUpperCase()];
+    if (!status) {
+      toast.warning("Kode tidak dikenali. Gunakan S, I, D, atau A.");
+      return;
+    }
+    const notes = window.prompt("Keterangan singkat (opsional):") ?? undefined;
+    await recordStudentLocally(student, "MANUAL_FALLBACK", status, notes?.trim() || undefined);
+  };
 
   const handleQrToken = useCallback(
     async (qrToken: string) => {
@@ -237,10 +267,10 @@ export default function ScanAttendancePage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           clientSessionId: sessionId,
-          sessionType: draft?.sessionType ?? "CARE_SHIFT",
+          sessionType,
           sessionDate: draft?.sessionDate ?? new Date().toISOString().slice(0, 10),
-          sessionSlot: 1,
-          shiftCode: draft?.shiftCode ?? "SHIFT_2",
+          sessionSlot,
+          shiftCode: sessionType === "CARE_SHIFT" ? shiftCode : null,
           startedAtIso: draft?.startedAtIso ?? new Date().toISOString(),
           clientSubmittedAtIso: new Date().toISOString(),
           gps: syncGps,
@@ -287,13 +317,56 @@ export default function ScanAttendancePage() {
           </Link>
           <div>
             <h1 className="font-bold text-sm leading-tight">Scan Absensi QR (Offline)</h1>
-            <p className="text-[11px] text-[var(--text-muted)]">Shift 2 • Roster Lokal IndexedDB</p>
+            <p className="text-[11px] text-[var(--text-muted)]">
+              {sessionType === "CARE_SHIFT" ? `Asrama ${shiftCode}` : sessionType === "SUBJECT" ? `Mapel Jam #${sessionSlot}` : sessionType} • IndexedDB Lokal
+            </p>
           </div>
         </div>
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--status-present-bg)] text-[var(--status-present)] text-[11px] font-semibold">
           <MapPin className="w-3 h-3" /> {gpsStatus}
         </span>
       </header>
+
+      {/* Dynamic Session Context Selector */}
+      <div className="max-w-5xl w-full mx-auto px-4 pt-3 flex flex-wrap gap-2">
+        <select
+          aria-label="Pilih Jenis Sesi"
+          value={sessionType}
+          onChange={(e) => setSessionType(e.target.value as typeof sessionType)}
+          className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)]"
+        >
+          <option value="CARE_SHIFT">Asrama / Pengasuhan (Wali Asuh)</option>
+          <option value="DAILY_IN">Harian — Masuk Pagi</option>
+          <option value="DAILY_OUT">Harian — Pulang</option>
+          <option value="SUBJECT">Sesi Mata Pelajaran (Guru Mapel)</option>
+        </select>
+        {sessionType === "CARE_SHIFT" ? (
+          <select
+            aria-label="Pilih Shift"
+            value={shiftCode}
+            onChange={(e) => setShiftCode(e.target.value as typeof shiftCode)}
+            className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)]"
+          >
+            <option value="SHIFT_1">Shift 1 (Pagi)</option>
+            <option value="SHIFT_2">Shift 2 (Sore)</option>
+            <option value="SHIFT_3">Shift 3 (Malam)</option>
+          </select>
+        ) : null}
+        {sessionType === "SUBJECT" ? (
+          <select
+            aria-label="Pilih Jam Pelajaran"
+            value={sessionSlot}
+            onChange={(e) => setSessionSlot(Number(e.target.value))}
+            className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)]"
+          >
+            {[1, 2, 3, 4, 5, 6].map((slot) => (
+              <option key={slot} value={slot}>
+                Jam Pelajaran #{slot}
+              </option>
+            ))}
+          </select>
+        ) : null}
+      </div>
 
       {/* Split View Content */}
       <main className="flex-1 max-w-5xl w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
@@ -388,17 +461,36 @@ export default function ScanAttendancePage() {
                     </div>
                   </div>
                   {!entry ? (
-                    <button
-                      type="button"
-                      onClick={() => recordStudentLocally(student, "MANUAL_FALLBACK")}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-95 shrink-0"
-                    >
-                      <UserCheck className="w-3.5 h-3.5" /> Lupa Kartu
-                    </button>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => recordStudentLocally(student, "MANUAL_FALLBACK")}
+                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-95"
+                      >
+                        <UserCheck className="w-3.5 h-3.5" /> Lupa Kartu
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleMarkNonPresent(student)}
+                        className="px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold text-[var(--status-late)] hover:bg-[var(--status-late-bg)] cursor-pointer active:scale-95"
+                      >
+                        S/I/A
+                      </button>
+                    </div>
                   ) : (
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--status-present-bg)] text-[var(--status-present)] text-[11px] font-semibold shrink-0">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold shrink-0 ${
+                        entry.status === "PRESENT"
+                          ? "bg-[var(--status-present-bg)] text-[var(--status-present)]"
+                          : "bg-[var(--status-late-bg)] text-[var(--status-late)]"
+                      }`}
+                    >
                       <CheckCircle2 className="w-3 h-3" />
-                      {entry.method === "MANUAL_FALLBACK" ? "Manual" : "Hadir"}
+                      {entry.status === "PRESENT"
+                        ? entry.method === "MANUAL_FALLBACK"
+                          ? "Manual"
+                          : "Hadir"
+                        : entry.status}
                     </span>
                   )}
                 </div>

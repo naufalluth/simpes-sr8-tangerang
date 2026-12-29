@@ -10,14 +10,16 @@ import {
   ScrollText,
   ShieldAlert,
   Upload,
+  Users,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { AuditLogPanel } from "@/components/admin/audit-log-panel";
+import { StaffAndAcademicPanel } from "@/components/admin/staff-and-academic-panel";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
 
-type AdminTab = "csv" | "qr" | "shift" | "settings" | "integrations" | "audit";
+type AdminTab = "csv" | "qr" | "shift" | "staff" | "settings" | "integrations" | "audit";
 
 const SAMPLE_CSV = `full_name,gender,class_name,care_group_code,nisn,emergency_contact
 Arif Budiman,L,VII-A,A-01,0119000201,0812-1111-2222
@@ -180,6 +182,7 @@ export default function AdminPanelPage() {
     { id: "csv", label: "Impor CSV Siswa", icon: FileSpreadsheet },
     { id: "qr", label: "Revoke Kartu QR", icon: RefreshCcw },
     { id: "shift", label: "Substitute Shift", icon: CalendarClock },
+    { id: "staff", label: "Staf & TA", icon: Users },
     { id: "settings", label: "Geofencing & Policy", icon: MapPin },
     { id: "integrations", label: "API Key Satelit", icon: KeyRound },
     { id: "audit", label: "Audit Log", icon: ScrollText },
@@ -545,6 +548,9 @@ export default function AdminPanelPage() {
 
         {/* TAB 6: AUDIT LOG */}
         {activeTab === "audit" ? <AuditLogPanel /> : null}
+
+        {/* TAB 7: STAFF, STUDENT STATUS & ACADEMIC YEARS */}
+        {activeTab === "staff" ? <StaffAndAcademicPanel students={students} /> : null}
       </main>
     </div>
   );
