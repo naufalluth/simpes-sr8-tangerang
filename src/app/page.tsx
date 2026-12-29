@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  CalendarCheck2,
   CheckCircle2,
   CloudUpload,
   Home,
@@ -55,6 +56,12 @@ export default function HomePage() {
             className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-[0.97] transition-transform"
           >
             <QrCode className="w-4 h-4" /> Scan Absensi QR
+          </Link>
+          <Link
+            href="/attendance"
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-[0.97] transition-transform"
+          >
+            <CalendarCheck2 className="w-4 h-4" /> Rekap &amp; Sesi Absensi
           </Link>
           <Link
             href="/students"
@@ -162,6 +169,12 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
               >
                 <QrCode className="w-4 h-4" /> Buka Scanner QR (Offline PWA)
+              </Link>
+              <Link
+                href="/attendance"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
+              >
+                <CalendarCheck2 className="w-4 h-4" /> Rekap &amp; Ekspor Absensi
               </Link>
               <Link
                 href="/students"
