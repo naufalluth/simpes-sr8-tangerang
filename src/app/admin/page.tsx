@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   CalendarClock,
   FileSpreadsheet,
+  KeyRound,
   MapPin,
   RefreshCcw,
   ShieldAlert,
@@ -14,7 +15,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
 
-type AdminTab = "csv" | "qr" | "shift" | "settings";
+type AdminTab = "csv" | "qr" | "shift" | "settings" | "integrations";
 
 const SAMPLE_CSV = `full_name,gender,class_name,care_group_code,nisn,emergency_contact
 Arif Budiman,L,VII-A,A-01,0119000201,0812-1111-2222
@@ -141,11 +142,44 @@ export default function AdminPanelPage() {
     toast.success("Pengaturan Geofencing & Sync Window tersimpan.");
   };
 
+  // Tab 5: Integration API Keys (MSGC, Kurikulum, Kesiswaan)
+  const [intClient, setIntClient] = useState<"app-msgc-bk" | "app-kurikulum" | "app-kesiswaan">(
+    "app-msgc-bk",
+  );
+  const [issuedKey, setIssuedKey] = useState<string | null>(null);
+
+  const DEFAULT_CLIENT_SCOPES: Record<typeof intClient, string[]> = {
+    "app-msgc-bk": ["students:read", "attendance:read", "development_notes:write"],
+    "app-kurikulum": ["students:read", "attendance:read", "report_cards:write"],
+    "app-kesiswaan": ["students:read", "attendance:read", "achievements:write", "development_notes:write"],
+  };
+
+  const handleIssueApiKey = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/v1/admin/integrations/keys", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        clientCode: intClient,
+        scopes: DEFAULT_CLIENT_SCOPES[intClient],
+        expiresInDays: 90,
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      toast.error(data.error ?? "Gagal menerbitkan API Key.");
+      return;
+    }
+    setIssuedKey(data.rawKey);
+    toast.success(`API Key untuk ${intClient} diterbitkan (berlaku 90 hari).`);
+  };
+
   const TABS: Array<{ id: AdminTab; label: string; icon: typeof Upload }> = [
     { id: "csv", label: "Impor CSV Siswa", icon: FileSpreadsheet },
     { id: "qr", label: "Revoke Kartu QR", icon: RefreshCcw },
     { id: "shift", label: "Substitute Shift", icon: CalendarClock },
     { id: "settings", label: "Geofencing & Policy", icon: MapPin },
+    { id: "integrations", label: "API Key Satelit", icon: KeyRound },
   ];
 
   return (
@@ -455,6 +489,54 @@ export default function AdminPanelPage() {
             >
               <MapPin className="w-4 h-4" /> Simpan Pengaturan Sekolah
             </button>
+          </form>
+        ) : null}
+
+        {/* TAB 5: INTEGRATION API KEYS */}
+        {activeTab === "integrations" ? (
+          <form
+            onSubmit={handleIssueApiKey}
+            className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-4"
+          >
+            <div>
+              <h2 className="font-bold text-sm">Terbitkan Scoped API Key (MSGC, Kurikulum, Kesiswaan)</h2>
+              <p className="text-xs text-[var(--text-muted)] mt-1">
+                Kunci disimpan dalam bentuk hash SHA-256, berlaku 90 hari, dibatasi 60 req/menit, dan tunduk pada aturan <em>Single Writer</em>.
+              </p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-xs font-semibold text-[var(--text-muted)]">Pilih Aplikasi Satelit</label>
+              <select
+                value={intClient}
+                onChange={(e) => {
+                  setIntClient(e.target.value as typeof intClient);
+                  setIssuedKey(null);
+                }}
+                className="w-full px-3 py-2.5 text-sm rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+              >
+                <option value="app-msgc-bk">MSGC — Aplikasi BK Lokal (Outbound HTTPS)</option>
+                <option value="app-kurikulum">Aplikasi Wakasek Kurikulum (Nilai Rapor)</option>
+                <option value="app-kesiswaan">Aplikasi Wakasek Kesiswaan (Prestasi &amp; Pembinaan)</option>
+              </select>
+            </div>
+            <div className="text-xs text-[var(--text-muted)] bg-[var(--bg-subtle)] rounded-xl p-3">
+              <strong>Scopes Otomatis:</strong>{" "}
+              <code className="font-mono-tabular">{DEFAULT_CLIENT_SCOPES[intClient].join(", ")}</code>
+            </div>
+            <button
+              type="submit"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] min-h-[40px]"
+            >
+              <KeyRound className="w-4 h-4" /> Terbitkan API Key Baru
+            </button>
+            {issuedKey ? (
+              <div className="p-3.5 rounded-xl bg-[var(--status-late-bg)] text-[var(--status-late)] text-xs space-y-1">
+                <div className="font-bold">Salin API Key sekarang (hanya tampil satu kali):</div>
+                <div className="font-mono-tabular break-all bg-black/10 p-2 rounded-lg text-[var(--text-primary)]">
+                  {issuedKey}
+                </div>
+              </div>
+            ) : null}
           </form>
         ) : null}
       </main>
