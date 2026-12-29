@@ -144,6 +144,13 @@ const runSeed = async () => {
         fullName: s.fullName,
         shortName: s.shortName,
         gender: s.gender,
+        birthPlace: s.birthPlace,
+        birthDate: s.birthDate,
+        bpjsNumber: s.bpjsNumber,
+        faskesName: s.faskesName,
+        extracurriculars: s.extracurriculars,
+        hobbies: s.hobbies,
+        aspirations: s.aspirations,
         status: "ACTIVE",
       })),
     )

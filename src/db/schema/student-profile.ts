@@ -143,3 +143,36 @@ export const developmentNotes = pgTable(
     index("idx_dev_notes_student_year").on(t.studentId, t.academicYearId),
   ],
 );
+
+export const studentHealthRecords = pgTable(
+  "student_health_records",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    studentId: uuid("student_id")
+      .notNull()
+      .references(() => students.id, { onDelete: "restrict" }),
+    academicYearId: uuid("academic_year_id")
+      .notNull()
+      .references(() => academicYears.id, { onDelete: "restrict" }),
+    recordedAt: timestamp("recorded_at", { withTimezone: true }).notNull().defaultNow(),
+    complaint: varchar("complaint", { length: 200 }).notNull(),
+    status: varchar("status", { length: 25 }).notNull().default("MONITORING"),
+    temperatureC: numeric("temperature_c", { precision: 4, scale: 1 }),
+    bloodPressure: varchar("blood_pressure", { length: 20 }),
+    heightCm: numeric("height_cm", { precision: 5, scale: 1 }),
+    weightKg: numeric("weight_kg", { precision: 5, scale: 1 }),
+    durationNote: varchar("duration_note", { length: 60 }),
+    treatment: text("treatment"),
+    medication: text("medication"),
+    followUp: text("follow_up"),
+    recordedBy: uuid("recorded_by").references(() => users.id, { onDelete: "restrict" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    check(
+      "chk_health_record_status",
+      sql`${t.status} IN ('MONITORING', 'RECOVERED', 'REFERRED')`,
+    ),
+    index("idx_health_records_student_date").on(t.studentId, t.recordedAt),
+  ],
+);

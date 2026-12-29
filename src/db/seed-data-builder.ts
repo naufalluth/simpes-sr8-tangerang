@@ -177,6 +177,10 @@ export const buildSr8SeedDataset = () => {
   }
 
   // 200 Students (25 per classroom, 8 per care group) + 200 opaque QR cards
+  const EKSKUL_OPTIONS = ["Pramuka, Sains Club", "Paskibra, Futsal", "PMR, Karya Ilmiah", "Paduan Suara, Pramuka"];
+  const HOBBY_OPTIONS = ["Membaca & Eksperimen", "Olahraga & Desain", "Menulis & Musik", "Robotika & Matematika"];
+  const ASPIRATION_OPTIONS = ["Dokter", "Insinyur", "Guru", "Peneliti", "Arsitek"];
+
   const students = Array.from({ length: 200 }, (_, idx) => {
     const seq = idx + 1;
     const isFemale = seq % 2 === 0;
@@ -187,6 +191,9 @@ export const buildSr8SeedDataset = () => {
     const classroom = classrooms[Math.floor(idx / 25)];
     const careGroup = careGroups[Math.floor(idx / 8)];
     const studentId = deterministicUuid(`student:${seq}`);
+    const birthYear = 2011 + (idx % 3);
+    const birthMonth = String((idx % 12) + 1).padStart(2, "0");
+    const birthDay = String((idx % 28) + 1).padStart(2, "0");
 
     return {
       id: studentId,
@@ -196,6 +203,13 @@ export const buildSr8SeedDataset = () => {
       fullName: `${first} ${last}`,
       shortName: `${first} ${last.slice(0, 1)}.`,
       gender: (isFemale ? "P" : "L") as "L" | "P",
+      birthPlace: "Tangerang",
+      birthDate: `${birthYear}-${birthMonth}-${birthDay}`,
+      bpjsNumber: `000208${String(1000000 + seq)}`,
+      faskesName: "Puskesmas Cikupa Kab. Tangerang",
+      extracurriculars: EKSKUL_OPTIONS[idx % EKSKUL_OPTIONS.length],
+      hobbies: HOBBY_OPTIONS[idx % HOBBY_OPTIONS.length],
+      aspirations: ASPIRATION_OPTIONS[idx % ASPIRATION_OPTIONS.length],
       classroomId: classroom.id,
       careGroupId: careGroup.id,
       enrollmentId: deterministicUuid(`enrollment:2026:${seq}`),

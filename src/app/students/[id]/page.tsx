@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Award, BookOpen, CalendarCheck2, FileText, Lock, Plus, User } from "lucide-react";
+import { ArrowLeft, Award, BookOpen, CalendarCheck2, FileText, HeartPulse, Lock, Plus, Sparkles, User } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -10,12 +10,17 @@ import {
   AddDevelopmentNoteDrawer,
 } from "@/components/student-profile/profile-entry-drawers";
 import {
+  AddHealthRecordDrawer,
+  EditSchoolProfileDrawer,
+  type HealthRecordItem,
+} from "@/components/student-profile/uks-health-drawer";
+import {
   canMutateRecordInSimpesCore,
   getSourceAppDisplayLabel,
   isReadOnlyExternalRecord,
 } from "@/modules/student-profile/domain/single-writer-policy";
 
-type ProfileTab = "umum" | "absensi" | "prestasi" | "rapor" | "catatan";
+type ProfileTab = "umum" | "absensi" | "prestasi" | "rapor" | "catatan" | "kesehatan";
 
 interface StudentProfileData {
   id: string;
@@ -67,6 +72,7 @@ const TABS: Array<{ id: ProfileTab; label: string; icon: typeof User }> = [
   { id: "prestasi", label: "Prestasi", icon: Award },
   { id: "rapor", label: "Nilai Rapor", icon: BookOpen },
   { id: "catatan", label: "Perkembangan", icon: FileText },
+  { id: "kesehatan", label: "Kesehatan (UKS)", icon: HeartPulse },
 ];
 
 export default function StudentProfile360Page() {
@@ -76,6 +82,9 @@ export default function StudentProfile360Page() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [achievementDrawerOpen, setAchievementDrawerOpen] = useState(false);
   const [noteDrawerOpen, setNoteDrawerOpen] = useState(false);
+  const [healthDrawerOpen, setHealthDrawerOpen] = useState(false);
+  const [schoolProfileDrawerOpen, setSchoolProfileDrawerOpen] = useState(false);
+  const [healthRecords, setHealthRecords] = useState<HealthRecordItem[]>([]);
 
   const handleCycleFollowUp = async (
     noteId: string,
@@ -131,6 +140,11 @@ export default function StudentProfile360Page() {
       }
       const data = (await res.json()) as { profile: StudentProfileData };
       setProfile(data.profile);
+      const uksRes = await fetch(`/api/v1/students/${params.id}/health-records`);
+      if (uksRes.ok) {
+        const uksData = (await uksRes.json()) as { records: HealthRecordItem[] };
+        setHealthRecords(uksData.records);
+      }
     };
     loadProfile();
   }, [params.id]);
@@ -450,6 +464,67 @@ export default function StudentProfile360Page() {
               </div>
             </div>
           ) : null}
+
+          {activeTab === "kesehatan" ? (
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="font-bold text-sm">Catatan Kesehatan Sekolah (UKS)</h2>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Riwayat pemeriksaan UKS &amp; metadata BPJS/minat bakat yang juga tampil di Portal Orang Tua.
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSchoolProfileDrawerOpen(true)}
+                    className="px-3 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
+                  >
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Edit BPJS &amp; Minat</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHealthDrawerOpen(true)}
+                    className="px-3.5 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Catat UKS</span>
+                  </button>
+                </div>
+              </div>
+
+              {healthRecords.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)] py-4 text-center">
+                  Belum ada riwayat pemeriksaan UKS untuk peserta didik ini.
+                </p>
+              ) : (
+                <div className="divide-y divide-[var(--border-default)]">
+                  {healthRecords.map((rec) => (
+                    <div key={rec.id} className="py-3 space-y-1 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-sm">{rec.complaint}</span>
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold">
+                          {rec.status}
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-[var(--text-muted)] font-mono-tabular">
+                        {rec.recordedAt.slice(0, 10)}
+                        {rec.temperatureC ? ` • Suhu ${rec.temperatureC}°C` : ""}
+                        {rec.bloodPressure ? ` • Tensi ${rec.bloodPressure}` : ""}
+                      </div>
+                      {rec.treatment ? (
+                        <p className="text-[var(--text-muted)]">Penanganan: {rec.treatment}</p>
+                      ) : null}
+                      {rec.medication ? (
+                        <p className="text-[var(--text-muted)]">Obat: {rec.medication}</p>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : null}
         </section>
       </main>
 
@@ -473,6 +548,19 @@ export default function StudentProfile360Page() {
             prev ? { ...prev, developmentNotes: [item, ...prev.developmentNotes] } : prev,
           )
         }
+      />
+
+      <AddHealthRecordDrawer
+        studentId={profile.id}
+        open={healthDrawerOpen}
+        onClose={() => setHealthDrawerOpen(false)}
+        onCreated={(rec) => setHealthRecords((prev) => [rec, ...prev])}
+      />
+
+      <EditSchoolProfileDrawer
+        studentId={profile.id}
+        open={schoolProfileDrawerOpen}
+        onClose={() => setSchoolProfileDrawerOpen(false)}
       />
     </div>
   );

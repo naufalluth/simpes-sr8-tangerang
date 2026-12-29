@@ -1,12 +1,32 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-const PUBLIC_PATHS = ["/login", "/manifest.webmanifest", "/api/v1/health"];
+// Keep Edge-compatible: avoid importing node:crypto modules inside middleware.
+const PARENT_SESSION_COOKIE_NAME = "simpes_parent_session";
+
+const PUBLIC_PATHS = [
+  "/login",
+  "/manifest.webmanifest",
+  "/api/v1/health",
+  "/api/v1/auth/parent-login",
+];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (PUBLIC_PATHS.some((path) => pathname.startsWith(path))) {
+    return NextResponse.next();
+  }
+
+  // Allow Parent Portal routes when a signed parent session cookie is present.
+  // Full HMAC verification runs inside the /api/v1/parent/* route handlers.
+  const hasParentCookie = Boolean(request.cookies.get(PARENT_SESSION_COOKIE_NAME)?.value);
+  if (
+    hasParentCookie &&
+    (pathname === "/parent" ||
+      pathname.startsWith("/parent/") ||
+      pathname.startsWith("/api/v1/parent/"))
+  ) {
     return NextResponse.next();
   }
 
