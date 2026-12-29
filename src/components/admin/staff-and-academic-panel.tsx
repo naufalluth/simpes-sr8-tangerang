@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarPlus, UserCheck, UserX } from "lucide-react";
+import { CalendarPlus, KeyRound, UserCheck, UserPlus, UserX } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
@@ -11,7 +11,19 @@ interface StaffRow {
   fullName: string;
   nipOrCode: string | null;
   isActive: boolean;
+  mustChangePassword?: boolean;
 }
+
+const ROLE_OPTIONS = [
+  "ADMIN",
+  "WALI_KELAS",
+  "GURU_MAPEL",
+  "GURU_BK",
+  "WAKASEK_KURIKULUM",
+  "WAKASEK_KESISWAAN",
+  "WALI_ASUH",
+  "ORANG_TUA",
+] as const;
 
 interface AcademicYearRow {
   id: string;
@@ -42,6 +54,56 @@ export const StaffAndAcademicPanel = ({
   const [parentUserId, setParentUserId] = useState("00000000-0000-4000-a000-000000000099");
   const [parentStudentId, setParentStudentId] = useState(students[0]?.id ?? "");
   const [relationship, setRelationship] = useState("Ayah / Wali");
+
+  // New Staff Form State
+  const [newEmail, setNewEmail] = useState("");
+  const [newFullName, setNewFullName] = useState("");
+  const [newNip, setNewNip] = useState("");
+  const [newTempPassword, setNewTempPassword] = useState("SimpesSR8!2026");
+  const [newRoleCode, setNewRoleCode] = useState<(typeof ROLE_OPTIONS)[number]>("WALI_KELAS");
+
+  const handleCreateStaff = async (e: FormEvent) => {
+    e.preventDefault();
+    const res = await fetch("/api/v1/admin/users", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: newEmail,
+        fullName: newFullName,
+        nipOrCode: newNip,
+        temporaryPassword: newTempPassword,
+        roleCodes: [newRoleCode],
+      }),
+    });
+    const data = (await res.json().catch(() => ({}))) as { user?: StaffRow; error?: string };
+    if (!res.ok || !data.user) {
+      toast.error(data.error ?? "Gagal membuat akun staf baru.");
+      return;
+    }
+    setStaff((prev) => [data.user as StaffRow, ...prev]);
+    setNewEmail("");
+    setNewFullName("");
+    setNewNip("");
+    toast.success(`Akun ${data.user.fullName} berhasil dibuat (wajib ganti sandi saat login).`);
+  };
+
+  const handleResetStaffPassword = async (row: StaffRow) => {
+    const temp = window.prompt(
+      `Masukkan kata sandi sementara baru (min. 8 karakter) untuk ${row.fullName}:`,
+      "SimpesSR8!2026",
+    );
+    if (!temp || temp.length < 8) return;
+    const res = await fetch(`/api/v1/admin/users/${row.id}/reset-password`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ temporaryPassword: temp }),
+    });
+    if (!res.ok) {
+      toast.error("Gagal mereset kata sandi staf.");
+      return;
+    }
+    toast.success(`Kata sandi ${row.fullName} berhasil direset (wajib ganti saat login).`);
+  };
 
   useEffect(() => {
     if (!parentStudentId && students[0]) setParentStudentId(students[0].id);
@@ -146,10 +208,70 @@ export const StaffAndAcademicPanel = ({
 
   return (
     <div className="space-y-4">
+      {/* 0. Tambah Akun Staf Baru */}
+      <form
+        onSubmit={handleCreateStaff}
+        className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3"
+      >
+        <h2 className="font-bold text-sm flex items-center gap-2">
+          <UserPlus className="w-4 h-4 text-[var(--accent)]" />
+          <span>Tambah Akun Staf Baru</span>
+        </h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+          <input
+            type="email"
+            required
+            placeholder="email@sr8tangerang.sch.id"
+            value={newEmail}
+            onChange={(e) => setNewEmail(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          />
+          <input
+            required
+            minLength={3}
+            placeholder="Nama Lengkap & Gelar"
+            value={newFullName}
+            onChange={(e) => setNewFullName(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          />
+          <input
+            placeholder="NIP / Kode Staf (opsional)"
+            value={newNip}
+            onChange={(e) => setNewNip(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] font-mono-tabular"
+          />
+          <select
+            value={newRoleCode}
+            onChange={(e) => setNewRoleCode(e.target.value as (typeof ROLE_OPTIONS)[number])}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+          >
+            {ROLE_OPTIONS.map((r) => (
+              <option key={r} value={r}>
+                {r}
+              </option>
+            ))}
+          </select>
+          <input
+            required
+            minLength={8}
+            placeholder="Password Sementara (min 8 karakter)"
+            value={newTempPassword}
+            onChange={(e) => setNewTempPassword(e.target.value)}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] font-mono-tabular"
+          />
+          <button
+            type="submit"
+            className="px-4 py-2 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97]"
+          >
+            Buat Akun Staf
+          </button>
+        </div>
+      </form>
+
       {/* 1. Manajemen Aktivasi Staf */}
       <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-3">
-        <h2 className="font-bold text-sm">Manajemen Akun Staf (Aktivasi / Nonaktif)</h2>
-        <div className="divide-y divide-[var(--border-default)]">
+        <h2 className="font-bold text-sm">Manajemen Akun Staf (Aktivasi / Reset Sandi)</h2>
+        <div className="divide-y divide-[var(--border-default)] max-h-96 overflow-y-auto pr-1">
           {staff.map((row) => (
             <div key={row.id} className="py-2.5 flex items-center justify-between gap-2">
               <div className="min-w-0">
@@ -158,18 +280,28 @@ export const StaffAndAcademicPanel = ({
                   {row.email} • {row.nipOrCode ?? "-"}
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => toggleStaffActive(row)}
-                className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer active:scale-95 shrink-0 ${
-                  row.isActive
-                    ? "bg-[var(--status-present-bg)] text-[var(--status-present)]"
-                    : "bg-[var(--status-absent-bg)] text-[var(--status-absent)]"
-                }`}
-              >
-                {row.isActive ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
-                {row.isActive ? "Aktif" : "Nonaktif"}
-              </button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleResetStaffPassword(row)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-95"
+                >
+                  <KeyRound className="w-3 h-3" />
+                  <span className="hidden sm:inline">Reset Sandi</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleStaffActive(row)}
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold cursor-pointer active:scale-95 ${
+                    row.isActive
+                      ? "bg-[var(--status-present-bg)] text-[var(--status-present)]"
+                      : "bg-[var(--status-absent-bg)] text-[var(--status-absent)]"
+                  }`}
+                >
+                  {row.isActive ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
+                  {row.isActive ? "Aktif" : "Nonaktif"}
+                </button>
+              </div>
             </div>
           ))}
         </div>

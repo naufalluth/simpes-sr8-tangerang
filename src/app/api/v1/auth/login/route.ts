@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import { auditLogs, users } from "@/db/schema";
+import { staffLoginRateLimiter } from "@/modules/identity-access/domain/login-rate-limiter";
 import { verifyPassword } from "@/modules/identity-access/domain/password-hash";
 import {
   createStaffSessionToken,
@@ -27,6 +28,20 @@ export const POST = async (request: Request) => {
   }
 
   const normalizedEmail = parsed.data.email.toLowerCase();
+  const ip =
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const rateKey = `${ip}:${normalizedEmail}`;
+
+  const decision = staffLoginRateLimiter.check(rateKey);
+  if (!decision.allowed) {
+    return NextResponse.json(
+      {
+        error: `Terlalu banyak percobaan login gagal. Coba lagi dalam ${Math.ceil(decision.retryAfterSeconds / 60)} menit.`,
+      },
+      { status: 429 },
+    );
+  }
+
   const db = getDb();
   const [userRow] = await db
     .select()
@@ -34,12 +49,19 @@ export const POST = async (request: Request) => {
     .where(eq(users.email, normalizedEmail))
     .limit(1);
 
-  if (!userRow || !userRow.isActive || !verifyPassword(parsed.data.password, userRow.passwordHash)) {
+  if (
+    !userRow ||
+    !userRow.isActive ||
+    !verifyPassword(parsed.data.password, userRow.passwordHash)
+  ) {
+    staffLoginRateLimiter.recordFailure(rateKey);
     return NextResponse.json(
       { error: "Email atau kata sandi tidak valid, atau akun belum aktif." },
       { status: 401 },
     );
   }
+
+  staffLoginRateLimiter.clear(rateKey);
 
   const token = createStaffSessionToken({
     userId: userRow.id,
@@ -61,6 +83,7 @@ export const POST = async (request: Request) => {
       id: userRow.id,
       email: userRow.email,
       fullName: userRow.fullName,
+      mustChangePassword: userRow.mustChangePassword,
     },
   });
 
