@@ -18,8 +18,9 @@ Platform ini dirancang sebagai **Core Data Hub** pengelolaan peserta didik secar
 | [docs/USER_STORIES.md](docs/USER_STORIES.md) | Daftar lengkap **8 Epic, 43 User Stories**, prioritas MoSCoW, Acceptance Criteria (`Given/When/Then`), dan pemetaan backlog Fase 1A → Fase 3. |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Arsitektur **v2.0 (Hardened)** — *Offline-First Batch Sync*, *Partial Success*, Geofencing, tech stack serverless (Next.js + PWA + Drizzle + Supabase + Upstash), *Hub-and-Spoke API* (termasuk MSGC lokal), *Clean Architecture & Bounded Contexts*, serta *Security Hardening Checklist*. |
 | [docs/ERD.md](docs/ERD.md) | Entity Relationship Diagram (ERD) & rancangan lengkap 27 tabel PostgreSQL / Drizzle ORM terbagi dalam 5 *Bounded Contexts*, termasuk *Partial Unique Index* anti-duplikasi multi-petugas dan *Single Writer*. |
-| [docs/UI_UX_DESIGN.md](docs/UI_UX_DESIGN.md) | Riset UI/UX, persona lapangan SR 8, *Adaptive Dual-Layout*, alur Scanner QR *Split View*, Profil 360°, serta Design System Tokens (Light/Dark + 4 Accent Presets). |
-| [docs/prototype/index.html](docs/prototype/index.html) | Prototype HTML interaktif mandiri (Mobile PWA & Desktop, Light/Dark & Accent Switcher, simulasi Scan QR, *Manual Fallback*, *Partial Success Sync*, dan Profil 360°). |
+| [docs/UI_UX_DESIGN.md](docs/UI_UX_DESIGN.md) | Riset UI/UX, sintesis 5 referensi Dribbble, persona lapangan SR 8, dan *Adaptive Dual-Layout*. |
+| [docs/DESIGN_GUIDE.md](docs/DESIGN_GUIDE.md) | **Development Design Guide** — Design Tokens siap pakai (Tailwind v4 + `shadcn/ui`), **Emil Kowalski Motion System** (`sonner`, `vaul`, `motion`), standar Lucide SVG (`ui-ux-pro-max`), serta Blueprint Figma. |
+| [docs/prototype/index.html](docs/prototype/index.html) | Prototype HTML interaktif v1.2 (Mobile PWA & Desktop, Light/Matte Dark + 4 Accent, Lucide SVG, Vaul bottom sheet, Sonner toast stack, dan Emil Kowalski micro-interactions). |
 
 ## Status Proyek
 Saat ini proyek berada pada tahap **Spesifikasi v2.0 (Hardened & Terverifikasi)** dan siap memasuki tahap **Desain Skema Database (Drizzle ORM) & Scaffolding Fase 1A (Core Pilot)**.
