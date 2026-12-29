@@ -62,6 +62,12 @@ export default function HomePage() {
           >
             <Users className="w-4 h-4" /> Peserta Didik
           </Link>
+          <Link
+            href="/admin"
+            className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-[0.97] transition-transform"
+          >
+            <ShieldCheck className="w-4 h-4" /> Panel Admin
+          </Link>
         </nav>
 
         <div className="mt-auto pt-4 border-t border-[var(--border-default)] text-xs text-[var(--text-muted)]">
@@ -162,6 +168,12 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
               >
                 <Users className="w-4 h-4" /> Direktori &amp; Profil 360°
+              </Link>
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
+              >
+                <ShieldCheck className="w-4 h-4" /> Panel Admin
               </Link>
               <button
                 type="button"
