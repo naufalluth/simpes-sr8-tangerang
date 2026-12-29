@@ -21,7 +21,6 @@ const ROLE_OPTIONS = [
   "GURU_BK",
   "WAKASEK_KURIKULUM",
   "WAKASEK_KESISWAAN",
-  "WALI_ASUH",
   "ORANG_TUA",
 ] as const;
 

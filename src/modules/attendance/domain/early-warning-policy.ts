@@ -19,7 +19,7 @@ export const evaluateAttendanceRisk = (
   if (absentCount14d >= 2 || lateCount14d >= 3) {
     return {
       level: "MEDIUM",
-      reason: `Alpha ${absentCount14d}x / Terlambat ${lateCount14d}x dalam 14 hari — perlu pemantauan Wali Kelas & Wali Asuh.`,
+      reason: `Alpha ${absentCount14d}x / Terlambat ${lateCount14d}x dalam 14 hari — perlu pemantauan Wali Kelas & Guru BK.`,
     };
   }
 

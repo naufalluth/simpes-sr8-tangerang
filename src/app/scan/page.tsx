@@ -76,8 +76,7 @@ export default function ScanAttendancePage() {
   const [roster, setRoster] = useState<OfflineRosterStudent[]>([]);
   const [scans, setScans] = useState<OfflineAttendanceScan[]>([]);
   const [sessionId, setSessionId] = useState<string>("");
-  const [sessionType, setSessionType] = useState<"DAILY_IN" | "DAILY_OUT" | "CARE_SHIFT" | "SUBJECT">("CARE_SHIFT");
-  const [shiftCode, setShiftCode] = useState<"SHIFT_1" | "SHIFT_2" | "SHIFT_3">("SHIFT_2");
+  const [sessionType, setSessionType] = useState<"DAILY_IN" | "DAILY_OUT" | "SUBJECT">("DAILY_IN");
   const [sessionSlot, setSessionSlot] = useState<number>(1);
   const [filter, setFilter] = useState<"missing" | "done">("missing");
   const [flashState, setFlashState] = useState<"idle" | "ok" | "warn">("idle");
@@ -101,9 +100,8 @@ export default function ScanAttendancePage() {
       setGpsStatus(gps ? `GPS Aktif (±${Math.round(gps.accuracyMeters)}m)` : "GPS Nonaktif");
       draft = {
         clientSessionId: crypto.randomUUID(),
-        sessionType: "CARE_SHIFT",
+        sessionType: "DAILY_IN",
         sessionDate: today,
-        shiftCode: "SHIFT_2",
         startedAtIso: new Date().toISOString(),
         startLat: gps?.lat,
         startLng: gps?.lng,
@@ -270,7 +268,6 @@ export default function ScanAttendancePage() {
           sessionType,
           sessionDate: draft?.sessionDate ?? new Date().toISOString().slice(0, 10),
           sessionSlot,
-          shiftCode: sessionType === "CARE_SHIFT" ? shiftCode : null,
           startedAtIso: draft?.startedAtIso ?? new Date().toISOString(),
           clientSubmittedAtIso: new Date().toISOString(),
           gps: syncGps,
@@ -318,7 +315,7 @@ export default function ScanAttendancePage() {
           <div>
             <h1 className="font-bold text-sm leading-tight">Scan Absensi QR (Offline)</h1>
             <p className="text-[11px] text-[var(--text-muted)]">
-              {sessionType === "CARE_SHIFT" ? `Asrama ${shiftCode}` : sessionType === "SUBJECT" ? `Mapel Jam #${sessionSlot}` : sessionType} • IndexedDB Lokal
+              {sessionType === "SUBJECT" ? `Mapel Jam #${sessionSlot}` : sessionType === "DAILY_IN" ? "Masuk Harian" : "Pulang Harian"} • IndexedDB Lokal
             </p>
           </div>
         </div>
@@ -335,23 +332,10 @@ export default function ScanAttendancePage() {
           onChange={(e) => setSessionType(e.target.value as typeof sessionType)}
           className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)]"
         >
-          <option value="CARE_SHIFT">Asrama / Pengasuhan (Wali Asuh)</option>
           <option value="DAILY_IN">Harian — Masuk Pagi</option>
           <option value="DAILY_OUT">Harian — Pulang</option>
           <option value="SUBJECT">Sesi Mata Pelajaran (Guru Mapel)</option>
         </select>
-        {sessionType === "CARE_SHIFT" ? (
-          <select
-            aria-label="Pilih Shift"
-            value={shiftCode}
-            onChange={(e) => setShiftCode(e.target.value as typeof shiftCode)}
-            className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)]"
-          >
-            <option value="SHIFT_1">Shift 1 (Pagi)</option>
-            <option value="SHIFT_2">Shift 2 (Sore)</option>
-            <option value="SHIFT_3">Shift 3 (Malam)</option>
-          </select>
-        ) : null}
         {sessionType === "SUBJECT" ? (
           <select
             aria-label="Pilih Jam Pelajaran"

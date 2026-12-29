@@ -36,7 +36,7 @@ export const GET = async (
         emergencyContact: "Bpk. Suryadi (Ayah) • 0812-xxxx-xxxx",
         averageScore: "87.4",
         attendanceLogs: [
-          { id: "a1", date: "2026-12-29", sessionType: "CARE_SHIFT", status: "PRESENT", method: "QR_SCAN", scannedAt: "15:02" },
+          { id: "a1", date: "2026-12-29", sessionType: "DAILY_OUT", status: "PRESENT", method: "QR_SCAN", scannedAt: "15:02" },
           { id: "a2", date: "2026-12-29", sessionType: "DAILY_IN", status: "PRESENT", method: "QR_SCAN", scannedAt: "07:08" },
           { id: "a3", date: "2026-12-26", sessionType: "DAILY_IN", status: "LATE", method: "QR_SCAN", scannedAt: "07:22" },
         ],
@@ -64,7 +64,7 @@ export const GET = async (
           },
           {
             id: "n2",
-            category: "CARE_DORM",
+            category: "ACADEMIC",
             title: "Perkembangan Kemandirian Baik",
             content: "Rutin membantu piket pagi tepat waktu tanpa perlu diingatkan.",
             sourceApp: "simpes-core",

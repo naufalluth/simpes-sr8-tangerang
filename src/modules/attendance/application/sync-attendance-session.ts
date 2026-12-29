@@ -31,9 +31,7 @@ export interface SyncAttendanceSessionInput {
   sessionType: AttendanceSessionType;
   sessionDate: string;
   sessionSlot: number;
-  shiftCode?: "SHIFT_1" | "SHIFT_2" | "SHIFT_3" | null;
   classroomId?: string | null;
-  careGroupId?: string | null;
   subjectId?: string | null;
   startedAtIso: string;
   clientSubmittedAtIso: string;
@@ -98,7 +96,6 @@ export const syncAttendanceSessionToDb = async (
   const recordState = syncStatus === "SYNCED" ? "ACTIVE" : "PENDING_APPROVAL";
   const dedupScopeKey = buildDedupScopeKey({
     sessionType: input.sessionType,
-    shiftCode: input.shiftCode,
     subjectId: input.subjectId,
     sessionSlot: input.sessionSlot,
   });
@@ -112,9 +109,9 @@ export const syncAttendanceSessionToDb = async (
       sessionType: input.sessionType,
       sessionDate: input.sessionDate,
       sessionSlot: input.sessionSlot,
-      shiftCode: input.shiftCode ?? null,
+      shiftCode: null,
       classroomId: input.classroomId ?? null,
-      careGroupId: input.careGroupId ?? null,
+      careGroupId: null,
       subjectId: input.subjectId ?? null,
       conductedBy: input.conductorUserId,
       startedAt: new Date(input.startedAtIso),

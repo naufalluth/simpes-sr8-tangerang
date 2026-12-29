@@ -271,7 +271,6 @@ export default function StudentProfile360Page() {
                 </div>
                 <p className="text-xs lg:text-sm opacity-90 font-mono-tabular mt-1">
                   {profile.studentUniqueId} • Kelas {profile.className}
-                  {profile.careGroupCode ? ` • Kelompok ${profile.careGroupCode}` : ""}
                 </p>
               </div>
             </div>
@@ -336,9 +335,9 @@ export default function StudentProfile360Page() {
                 </div>
               </div>
               <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-default)] p-3">
-                <div className="text-[11px] text-[var(--text-muted)]">Kelompok Asuh</div>
+                <div className="text-[11px] text-[var(--text-muted)]">Kelas Aktif</div>
                 <div className="font-semibold mt-0.5 truncate">
-                  {profile.careShiftTeam ?? `Kelompok ${profile.careGroupCode ?? "-"}`}
+                  {profile.className}
                 </div>
               </div>
               <div className="rounded-2xl bg-[var(--bg-canvas)] border border-[var(--border-default)] p-3">

@@ -36,7 +36,6 @@ const createAchievementSchema = z.object({
 
 const ACHIEVEMENT_AUTHOR_ROLES: RoleCode[] = [
   "ADMIN",
-  "WALI_ASUH",
   "WALI_KELAS",
   "GURU_MAPEL",
   "WAKASEK_KESISWAAN",

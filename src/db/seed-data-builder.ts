@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import type { RoleCode, ShiftCode } from "@/modules/identity-access/domain/scope-authorizer";
+import type { RoleCode } from "@/modules/identity-access/domain/scope-authorizer";
 import {
   formatStudentUniqueId,
   generateOpaqueQrToken,
@@ -27,13 +27,12 @@ const LAST_NAMES = [
 
 export const SEED_ROLES: Array<{ code: RoleCode; name: string; description: string }> = [
   { code: "ADMIN", name: "Admin Sekolah", description: "Pengelola sistem, akun, otoritas, dan API integrasi." },
-  { code: "WALI_ASUH", name: "Wali Asuh", description: "Pendamping pengasuhan asrama 3 shift (rasio 1:8 siswa)." },
   { code: "WALI_KELAS", name: "Wali Kelas", description: "Penanggung jawab kelas, absensi, dan rapor rombel." },
   { code: "GURU_MAPEL", name: "Guru Mata Pelajaran", description: "Pengajar mata pelajaran pada kelas tertentu." },
   { code: "GURU_BK", name: "Guru BK", description: "Pembimbing konseling & deteksi dini (terhubung MSGC lokal)." },
   { code: "WAKASEK_KURIKULUM", name: "Wakasek Kurikulum", description: "Pemantau akademik, KBM, dan rapor lintas kelas." },
   { code: "WAKASEK_KESISWAAN", name: "Wakasek Kesiswaan", description: "Pemantau kehadiran, kedisiplinan, dan prestasi lintas kelas." },
-  { code: "ORANG_TUA", name: "Orang Tua / Wali Murid", description: "Akses read-only profil anaknya sendiri (Fase 3)." },
+  { code: "ORANG_TUA", name: "Orang Tua / Wali Murid", description: "Akses read-only profil sekolah anaknya sendiri." },
 ];
 
 export const SEED_PERMISSIONS: Array<{ code: string; description: string }> = [
@@ -49,7 +48,7 @@ export const SEED_PERMISSIONS: Array<{ code: string; description: string }> = [
   { code: "development_notes:read", description: "Melihat catatan perkembangan siswa" },
   { code: "development_notes:write", description: "Menulis catatan perkembangan siswa" },
   { code: "integrations:manage", description: "Mengelola aplikasi satelit & API key" },
-  { code: "users:manage", description: "Mengelola akun, peran, dan penugasan shift" },
+  { code: "users:manage", description: "Mengelola akun dan peran staf" },
 ];
 
 const CLASSROOM_SPECS = [
@@ -62,8 +61,6 @@ const CLASSROOM_SPECS = [
   { name: "IX-A", gradeLevel: 9 },
   { name: "IX-B", gradeLevel: 9 },
 ] as const;
-
-const SHIFTS: ShiftCode[] = ["SHIFT_1", "SHIFT_2", "SHIFT_3"];
 
 export const buildSr8SeedDataset = () => {
   const academicYearId = deterministicUuid("academic-year:2026-2027-GANJIL");
@@ -112,26 +109,6 @@ export const buildSr8SeedDataset = () => {
     });
   }
 
-  // 60 Wali Asuh (3 shifts across 25 care groups)
-  const waliAsuhIds: string[] = [];
-  for (let i = 1; i <= 60; i++) {
-    const id = deterministicUuid(`user:waliasuh:${i}`);
-    waliAsuhIds.push(id);
-    const isFemale = i % 2 === 0;
-    const first = isFemale
-      ? FIRST_NAMES_P[(i + 2) % FIRST_NAMES_P.length]
-      : FIRST_NAMES_L[(i + 2) % FIRST_NAMES_L.length];
-    const last = LAST_NAMES[(i * 5) % LAST_NAMES.length];
-
-    staffUsers.push({
-      id,
-      email: `waliasuh${String(i).padStart(2, "0")}@sr8tangerang.sch.id`,
-      fullName: `${first} ${last}`,
-      nipOrCode: `WAS-SR8-${String(i).padStart(3, "0")}`,
-      roles: ["WALI_ASUH"],
-    });
-  }
-
   // 8 Classrooms (assigned to first 8 teachers as homeroom teachers)
   const classrooms = CLASSROOM_SPECS.map((spec, idx) => ({
     id: deterministicUuid(`classroom:${spec.name}`),
@@ -141,42 +118,7 @@ export const buildSr8SeedDataset = () => {
     homeroomTeacherId: teacherIds[idx],
   }));
 
-  // 25 Care Groups (8 students each = 200 students)
-  const careGroups = Array.from({ length: 25 }, (_, idx) => {
-    const num = String(idx + 1).padStart(2, "0");
-    return {
-      id: deterministicUuid(`care-group:A-${num}`),
-      academicYearId,
-      code: `A-${num}`,
-      name: `Kelompok Asuh ${num}`,
-    };
-  });
-
-  // 75 Shift Assignments (25 care groups x 3 shifts, evenly covering all 60 Wali Asuh)
-  const shiftAssignments: Array<{
-    id: string;
-    careGroupId: string;
-    userId: string;
-    shiftCode: ShiftCode;
-    effectiveFrom: string;
-  }> = [];
-
-  let slotCounter = 0;
-  for (const group of careGroups) {
-    for (const shiftCode of SHIFTS) {
-      const waliAsuhId = waliAsuhIds[slotCounter % waliAsuhIds.length];
-      shiftAssignments.push({
-        id: deterministicUuid(`shift-assign:${group.code}:${shiftCode}`),
-        careGroupId: group.id,
-        userId: waliAsuhId,
-        shiftCode,
-        effectiveFrom: "2026-07-13",
-      });
-      slotCounter++;
-    }
-  }
-
-  // 200 Students (25 per classroom, 8 per care group) + 200 opaque QR cards
+  // 200 Students (25 per classroom) + 200 opaque QR cards
   const EKSKUL_OPTIONS = ["Pramuka, Sains Club", "Paskibra, Futsal", "PMR, Karya Ilmiah", "Paduan Suara, Pramuka"];
   const HOBBY_OPTIONS = ["Membaca & Eksperimen", "Olahraga & Desain", "Menulis & Musik", "Robotika & Matematika"];
   const ASPIRATION_OPTIONS = ["Dokter", "Insinyur", "Guru", "Peneliti", "Arsitek"];
@@ -189,7 +131,6 @@ export const buildSr8SeedDataset = () => {
       : FIRST_NAMES_L[idx % FIRST_NAMES_L.length];
     const last = LAST_NAMES[(idx * 7) % LAST_NAMES.length];
     const classroom = classrooms[Math.floor(idx / 25)];
-    const careGroup = careGroups[Math.floor(idx / 8)];
     const studentId = deterministicUuid(`student:${seq}`);
     const birthYear = 2011 + (idx % 3);
     const birthMonth = String((idx % 12) + 1).padStart(2, "0");
@@ -211,7 +152,7 @@ export const buildSr8SeedDataset = () => {
       hobbies: HOBBY_OPTIONS[idx % HOBBY_OPTIONS.length],
       aspirations: ASPIRATION_OPTIONS[idx % ASPIRATION_OPTIONS.length],
       classroomId: classroom.id,
-      careGroupId: careGroup.id,
+      careGroupId: null as string | null,
       enrollmentId: deterministicUuid(`enrollment:2026:${seq}`),
       qrCardId: deterministicUuid(`qr-card:2026:${seq}`),
       qrToken: generateOpaqueQrToken(),
@@ -230,10 +171,7 @@ export const buildSr8SeedDataset = () => {
     adminId,
     staffUsers,
     teacherIds,
-    waliAsuhIds,
     classrooms,
-    careGroups,
-    shiftAssignments,
     students,
   };
 };

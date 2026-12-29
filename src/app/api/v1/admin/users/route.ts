@@ -16,7 +16,6 @@ const createUserSchema = z.object({
     .array(
       z.enum([
         "ADMIN",
-        "WALI_ASUH",
         "WALI_KELAS",
         "GURU_MAPEL",
         "GURU_BK",

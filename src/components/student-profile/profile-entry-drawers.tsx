@@ -148,8 +148,8 @@ export const AddDevelopmentNoteDrawer = ({
   onOpenChange: (open: boolean) => void;
   onCreated: (item: CreatedDevelopmentNoteItem) => void;
 }) => {
-  const [category, setCategory] = useState<"CARE_DORM" | "ACADEMIC" | "DISCIPLINE" | "HOMEVISIT">(
-    "CARE_DORM",
+  const [category, setCategory] = useState<"ACADEMIC" | "DISCIPLINE" | "HOMEVISIT">(
+    "ACADEMIC",
   );
   const [title, setTitle] = useState("");
   const [content, setContent] = useState("");
@@ -195,7 +195,7 @@ export const AddDevelopmentNoteDrawer = ({
             Tambah Catatan Perkembangan
           </Drawer.Title>
           <Drawer.Description className="text-xs text-[var(--text-muted)] mb-4">
-            Catatan untuk serah terima shift Wali Asuh &amp; koordinasi Wali Kelas (non-rahasia BK).
+            Catatan koordinasi Wali Kelas &amp; Guru Sekolah (non-rahasia BK).
           </Drawer.Description>
           <form onSubmit={handleSubmit} className="space-y-3">
             <select
@@ -203,7 +203,6 @@ export const AddDevelopmentNoteDrawer = ({
               onChange={(e) => setCategory(e.target.value as typeof category)}
               className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
             >
-              <option value="CARE_DORM">Pengasuhan / Asrama (Wali Asuh)</option>
               <option value="ACADEMIC">Akademik (Wali Kelas / Guru)</option>
               <option value="DISCIPLINE">Perilaku &amp; Kedisiplinan</option>
               <option value="HOMEVISIT">Ringkasan Homevisit</option>

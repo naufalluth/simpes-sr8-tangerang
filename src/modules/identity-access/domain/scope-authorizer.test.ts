@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
   canReadStudent,
-  canSubmitShiftSession,
   type StudentScopeTarget,
   type UserAuthorizationContext,
 } from "./scope-authorizer";
@@ -12,8 +11,6 @@ const baseActor: UserAuthorizationContext = {
   roles: [],
   homeroomClassroomIds: [],
   teachingClassroomIds: [],
-  careGroupShifts: [],
-  activeSubstitutions: [],
   counselorScope: { isAllStudents: false, classroomIds: [], gradeLevels: [] },
   linkedStudentIds: [],
 };
@@ -22,17 +19,21 @@ const studentA: StudentScopeTarget = {
   studentId: "stu-a",
   classroomId: "cls-7a",
   gradeLevel: 7,
-  careGroupId: "cg-a01",
 };
 
 const studentB: StudentScopeTarget = {
   studentId: "stu-b",
   classroomId: "cls-7b",
   gradeLevel: 7,
-  careGroupId: "cg-a02",
 };
 
-describe("ScopeAuthorizer — IDOR & 3-Shift Wali Asuh Policies", () => {
+const studentC: StudentScopeTarget = {
+  studentId: "stu-c",
+  classroomId: "cls-8a",
+  gradeLevel: 8,
+};
+
+describe("ScopeAuthorizer — Teacher-Only IDOR Policies", () => {
   it("denies Wali Kelas VII-A from reading student in VII-B (IDOR protection)", () => {
     const waliKelas: UserAuthorizationContext = {
       ...baseActor,
@@ -44,32 +45,32 @@ describe("ScopeAuthorizer — IDOR & 3-Shift Wali Asuh Policies", () => {
     expect(canReadStudent(waliKelas, studentB)).toBe(false);
   });
 
-  it("allows Wali Asuh Shift 2 to read same care group for handover, but only submit Shift 2 sessions", () => {
-    const waliAsuhShift2: UserAuthorizationContext = {
+  it("allows Guru Mapel to read only students in assigned teaching classrooms", () => {
+    const guruMapel: UserAuthorizationContext = {
       ...baseActor,
-      roles: ["WALI_ASUH"],
-      careGroupShifts: [{ careGroupId: "cg-a01", shiftCode: "SHIFT_2" }],
+      roles: ["GURU_MAPEL"],
+      teachingClassroomIds: ["cls-7a", "cls-8a"],
     };
 
-    expect(canReadStudent(waliAsuhShift2, studentA)).toBe(true);
-    expect(canReadStudent(waliAsuhShift2, studentB)).toBe(false);
-    expect(canSubmitShiftSession(waliAsuhShift2, "cg-a01", "SHIFT_2", "2026-12-29")).toBe(true);
-    expect(canSubmitShiftSession(waliAsuhShift2, "cg-a01", "SHIFT_1", "2026-12-29")).toBe(false);
+    expect(canReadStudent(guruMapel, studentA)).toBe(true);
+    expect(canReadStudent(guruMapel, studentB)).toBe(false);
+    expect(canReadStudent(guruMapel, studentC)).toBe(true);
   });
 
-  it("allows temporary Substitute Shift Wali Asuh only on the approved date and shift", () => {
-    const substitute: UserAuthorizationContext = {
+  it("allows Guru BK to read students within assigned grade level scope", () => {
+    const guruBk: UserAuthorizationContext = {
       ...baseActor,
-      roles: ["WALI_ASUH"],
-      activeSubstitutions: [
-        { careGroupId: "cg-a01", shiftCode: "SHIFT_1", substitutionDate: "2026-12-29" },
-      ],
+      roles: ["GURU_BK"],
+      counselorScope: {
+        isAllStudents: false,
+        classroomIds: [],
+        gradeLevels: [7],
+      },
     };
 
-    expect(canReadStudent(substitute, studentA, "2026-12-29")).toBe(true);
-    expect(canReadStudent(substitute, studentA, "2026-12-30")).toBe(false);
-    expect(canSubmitShiftSession(substitute, "cg-a01", "SHIFT_1", "2026-12-29")).toBe(true);
-    expect(canSubmitShiftSession(substitute, "cg-a01", "SHIFT_1", "2026-12-30")).toBe(false);
+    expect(canReadStudent(guruBk, studentA)).toBe(true);
+    expect(canReadStudent(guruBk, studentB)).toBe(true);
+    expect(canReadStudent(guruBk, studentC)).toBe(false);
   });
 
   it("blocks deactivated accounts even if they hold ADMIN role", () => {
@@ -80,6 +81,5 @@ describe("ScopeAuthorizer — IDOR & 3-Shift Wali Asuh Policies", () => {
     };
 
     expect(canReadStudent(inactiveAdmin, studentA)).toBe(false);
-    expect(canSubmitShiftSession(inactiveAdmin, "cg-a01", "SHIFT_1", "2026-12-29")).toBe(false);
   });
 });

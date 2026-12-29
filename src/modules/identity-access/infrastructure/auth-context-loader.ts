@@ -1,20 +1,17 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { getDb } from "@/db/client";
 import {
   academicYears,
-  careGroupShiftAssignments,
   classrooms,
   counselorScopeAssignments,
   parentStudentLinks,
   roles,
-  shiftSubstitutions,
   teacherSubjectAssignments,
   userRoles,
   users,
 } from "@/db/schema";
 import type {
   RoleCode,
-  ShiftCode,
   UserAuthorizationContext,
 } from "../domain/scope-authorizer";
 
@@ -36,8 +33,6 @@ export const loadUserAuthorizationContext = async (
     roleRows,
     homeroomRows,
     teachingRows,
-    shiftRows,
-    substitutionRows,
     counselorRows,
     parentLinks,
   ] = await Promise.all([
@@ -68,26 +63,6 @@ export const loadUserAuthorizationContext = async (
             ),
           )
       : Promise.resolve([]),
-    db
-      .select({
-        careGroupId: careGroupShiftAssignments.careGroupId,
-        shiftCode: careGroupShiftAssignments.shiftCode,
-      })
-      .from(careGroupShiftAssignments)
-      .where(
-        and(
-          eq(careGroupShiftAssignments.userId, userId),
-          isNull(careGroupShiftAssignments.effectiveTo),
-        ),
-      ),
-    db
-      .select({
-        careGroupId: shiftSubstitutions.careGroupId,
-        shiftCode: shiftSubstitutions.shiftCode,
-        substitutionDate: shiftSubstitutions.substitutionDate,
-      })
-      .from(shiftSubstitutions)
-      .where(eq(shiftSubstitutions.substituteUserId, userId)),
     activeYear
       ? db
           .select()
@@ -108,18 +83,11 @@ export const loadUserAuthorizationContext = async (
   return {
     userId: userRow.id,
     isActive: userRow.isActive,
-    roles: roleRows.map((r) => r.code as RoleCode),
+    roles: roleRows
+      .map((r) => r.code as RoleCode)
+      .filter((code) => (code as string) !== "WALI_ASUH"),
     homeroomClassroomIds: homeroomRows.map((c) => c.id),
     teachingClassroomIds: Array.from(new Set(teachingRows.map((t) => t.classroomId))),
-    careGroupShifts: shiftRows.map((s) => ({
-      careGroupId: s.careGroupId,
-      shiftCode: s.shiftCode as ShiftCode,
-    })),
-    activeSubstitutions: substitutionRows.map((sub) => ({
-      careGroupId: sub.careGroupId,
-      shiftCode: sub.shiftCode as ShiftCode,
-      substitutionDate: sub.substitutionDate,
-    })),
     counselorScope: {
       isAllStudents: counselorRows.some((c) => c.isAllStudents),
       classroomIds: counselorRows

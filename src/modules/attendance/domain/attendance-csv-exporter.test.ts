@@ -15,7 +15,7 @@ describe("Attendance CSV Exporter", () => {
         studentUniqueId: "SR8-2026-0001",
         studentName: "Ahmad Fauzi",
         className: "VII-A",
-        sessionType: "CARE_SHIFT",
+        sessionType: "DAILY_IN",
         status: "PRESENT",
         method: "QR_SCAN",
         scannedAt: "15:02",

@@ -21,12 +21,10 @@ const scanEntrySchema = z.object({
 
 const batchSyncSchema = z.object({
   clientSessionId: z.string().uuid(),
-  sessionType: z.enum(["DAILY_IN", "DAILY_OUT", "SUBJECT", "CARE_SHIFT"]),
+  sessionType: z.enum(["DAILY_IN", "DAILY_OUT", "SUBJECT"]),
   sessionDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   sessionSlot: z.number().int().min(1).default(1),
-  shiftCode: z.enum(["SHIFT_1", "SHIFT_2", "SHIFT_3"]).nullable().optional(),
   classroomId: z.string().uuid().nullable().optional(),
-  careGroupId: z.string().uuid().nullable().optional(),
   subjectId: z.string().uuid().nullable().optional(),
   startedAtIso: z.string().datetime(),
   clientSubmittedAtIso: z.string().datetime(),

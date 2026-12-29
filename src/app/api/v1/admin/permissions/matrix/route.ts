@@ -14,7 +14,6 @@ const togglePermissionSchema = z.object({
 
 const DEMO_DEFAULT_GRANTS: Record<string, string[]> = {
   ADMIN: SEED_PERMISSIONS.map((p) => p.code),
-  WALI_ASUH: ["students:read", "attendance:sync", "attendance:read", "achievements:read", "achievements:write", "development_notes:read", "development_notes:write"],
   WALI_KELAS: ["students:read", "attendance:sync", "attendance:read", "achievements:read", "achievements:write", "report_cards:read", "report_cards:write", "development_notes:read", "development_notes:write"],
   GURU_MAPEL: ["students:read", "attendance:sync", "attendance:read", "report_cards:write", "development_notes:write"],
   GURU_BK: ["students:read", "attendance:read", "achievements:read", "report_cards:read", "development_notes:read", "development_notes:write"],
@@ -43,10 +42,11 @@ export const GET = async () => {
     db.select().from(rolePermissions),
   ]);
 
-  const roleCodeById = new Map(roleRows.map((r) => [r.id, r.code]));
+  const visibleRoles = roleRows.filter((r) => r.code !== "WALI_ASUH");
+  const roleCodeById = new Map(visibleRoles.map((r) => [r.id, r.code]));
   const permCodeById = new Map(permRows.map((p) => [p.id, p.code]));
   const grants: Record<string, string[]> = {};
-  for (const r of roleRows) grants[r.code] = [];
+  for (const r of visibleRoles) grants[r.code] = [];
   for (const link of linkRows) {
     const rc = roleCodeById.get(link.roleId);
     const pc = permCodeById.get(link.permissionId);
@@ -55,7 +55,7 @@ export const GET = async () => {
 
   return NextResponse.json({
     mode: "live",
-    roles: roleRows,
+    roles: visibleRoles,
     permissions: permRows,
     grants,
   });

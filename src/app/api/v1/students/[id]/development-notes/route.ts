@@ -19,7 +19,7 @@ import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastruct
 import { SIMPES_CORE_SOURCE } from "@/modules/student-profile/domain/single-writer-policy";
 
 const createNoteSchema = z.object({
-  category: z.enum(["ACADEMIC", "CARE_DORM", "DISCIPLINE", "HOMEVISIT"]),
+  category: z.enum(["ACADEMIC", "DISCIPLINE", "HOMEVISIT"]),
   visibility: z.enum(["INTERNAL_AUTHORITY", "LEADERSHIP_ONLY", "PARENT_VISIBLE"]).default("INTERNAL_AUTHORITY"),
   title: z.string().min(3).max(200),
   content: z.string().min(5).max(3000),
@@ -28,7 +28,6 @@ const createNoteSchema = z.object({
 
 const NOTE_AUTHOR_ROLES: RoleCode[] = [
   "ADMIN",
-  "WALI_ASUH",
   "WALI_KELAS",
   "GURU_MAPEL",
   "GURU_BK",

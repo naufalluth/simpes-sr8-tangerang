@@ -46,11 +46,9 @@ describe("Attendance Domain Policies", () => {
     expect(adjusted.toISOString()).toBe("2026-12-29T07:15:00.000Z");
   });
 
-  it("builds deterministic non-null dedup keys for multi-slot subjects and shifts", () => {
+  it("builds deterministic non-null dedup keys for daily and multi-slot subject sessions", () => {
     expect(buildDedupScopeKey({ sessionType: "DAILY_IN" })).toBe("DAILY_IN");
-    expect(buildDedupScopeKey({ sessionType: "CARE_SHIFT", shiftCode: "SHIFT_2" })).toBe(
-      "CARE_SHIFT:SHIFT_2",
-    );
+    expect(buildDedupScopeKey({ sessionType: "DAILY_OUT" })).toBe("DAILY_OUT");
     expect(
       buildDedupScopeKey({
         sessionType: "SUBJECT",

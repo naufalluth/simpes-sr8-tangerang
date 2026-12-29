@@ -23,10 +23,8 @@ export interface OfflineAttendanceScan {
 
 export interface OfflineAttendanceSessionDraft {
   clientSessionId: string;
-  sessionType: "DAILY_IN" | "DAILY_OUT" | "SUBJECT" | "CARE_SHIFT";
+  sessionType: "DAILY_IN" | "DAILY_OUT" | "SUBJECT";
   sessionDate: string;
-  shiftCode?: "SHIFT_1" | "SHIFT_2" | "SHIFT_3";
-  careGroupId?: string;
   classroomId?: string;
   subjectId?: string;
   startedAtIso: string;

@@ -3,8 +3,6 @@ import { hashPassword } from "@/modules/identity-access/domain/password-hash";
 import { getDb } from "./client";
 import {
   academicYears,
-  careGroups,
-  careGroupShiftAssignments,
   classrooms,
   integrationClients,
   permissions,
@@ -39,7 +37,7 @@ const runSeed = async () => {
   const roleRows = await db.select().from(roles);
   const roleIdByCode = new Map(roleRows.map((r) => [r.code, r.id]));
 
-  // 2. Staff Users (1 Admin + 18 Teachers + 60 Wali Asuh = 79 accounts)
+  // 2. Staff Users (1 Admin + 18 Teachers = 19 accounts)
   await db
     .insert(users)
     .values(
@@ -91,11 +89,6 @@ const runSeed = async () => {
   }
 
   await db.insert(classrooms).values(data.classrooms).onConflictDoNothing();
-  await db.insert(careGroups).values(data.careGroups).onConflictDoNothing();
-  await db
-    .insert(careGroupShiftAssignments)
-    .values(data.shiftAssignments)
-    .onConflictDoNothing();
 
   // 5. 200 Students + Enrollments + 200 Active Opaque QR Cards
   await db
@@ -198,7 +191,7 @@ const runSeed = async () => {
     .onConflictDoNothing();
 
   console.log(
-    `Seed selesai: 1 Admin, 18 Guru, 60 Wali Asuh, 8 Kelas, 25 Kelompok Asuh (75 shift), 200 Siswa & 200 Kartu QR.`,
+    `Seed selesai: 1 Admin, 18 Guru, 8 Kelas, 200 Siswa, 200 Kartu QR & 10 Mapel.`,
   );
   process.exit(0);
 };

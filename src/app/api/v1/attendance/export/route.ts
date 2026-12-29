@@ -20,7 +20,7 @@ export const GET = async (request: Request) => {
         studentUniqueId: s.studentUniqueId,
         studentName: s.fullName,
         className: s.className,
-        sessionType: "CARE_SHIFT",
+        sessionType: "DAILY_IN",
         status: "PRESENT",
         method: "QR_SCAN",
         scannedAt: "15:04",

@@ -225,7 +225,7 @@ export default function HomePage() {
             >
               {theme === "light" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">
-                {theme === "light" ? "Dark (Shift 3)" : "Light"}
+                {theme === "light" ? "Dark Mode" : "Light"}
               </span>
             </button>
             <LogoutButton />

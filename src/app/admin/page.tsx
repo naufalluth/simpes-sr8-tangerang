@@ -2,7 +2,6 @@
 
 import {
   ArrowLeft,
-  CalendarClock,
   FileSpreadsheet,
   KeyRound,
   MapPin,
@@ -21,7 +20,7 @@ import { PermissionMatrixPanel } from "@/components/admin/permission-matrix-pane
 import { StaffAndAcademicPanel } from "@/components/admin/staff-and-academic-panel";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
 
-type AdminTab = "csv" | "qr" | "shift" | "staff" | "matrix" | "settings" | "integrations" | "audit";
+type AdminTab = "csv" | "qr" | "staff" | "matrix" | "settings" | "integrations" | "audit";
 
 const SAMPLE_CSV = `full_name,gender,class_name,care_group_code,nisn,emergency_contact
 Arif Budiman,L,VII-A,A-01,0119000201,0812-1111-2222
@@ -40,15 +39,7 @@ export default function AdminPanelPage() {
 
   // Tab 2: QR Revoke
   const [revokeStudentId, setRevokeStudentId] = useState("");
-  const [revokeReason, setRevokeReason] = useState("Kartu hilang di area asrama");
-
-  // Tab 3: Substitute Shift
-  const [subGroup, setSubGroup] = useState("11111111-1111-4111-a111-100000000001");
-  const [subShift, setSubShift] = useState<"SHIFT_1" | "SHIFT_2" | "SHIFT_3">("SHIFT_2");
-  const [subOriginal, setSubOriginal] = useState("22222222-2222-4222-a222-000000000001");
-  const [subReplacement, setSubReplacement] = useState("22222222-2222-4222-a222-000000000002");
-  const [subDate, setSubDate] = useState(new Date().toISOString().slice(0, 10));
-  const [subReason, setSubReason] = useState("Wali Asuh utama izin sakit");
+  const [revokeReason, setRevokeReason] = useState("Kartu hilang di lingkungan sekolah");
 
   // Tab 4: School Settings (Geofence + Sync Window)
   const [settings, setSettings] = useState({
@@ -111,28 +102,6 @@ export default function AdminPanelPage() {
     toast.success(`Kartu lama dinonaktifkan. Kartu versi #${data.newCardVersion} aktif.`);
   };
 
-  const handleCreateSubstitution = async (e: FormEvent) => {
-    e.preventDefault();
-    const res = await fetch("/api/v1/admin/shifts/substitutions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        careGroupId: subGroup,
-        shiftCode: subShift,
-        originalUserId: subOriginal,
-        substituteUserId: subReplacement,
-        substitutionDate: subDate,
-        reason: subReason,
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) {
-      toast.error(data.error ?? "Gagal menetapkan Wali Asuh pengganti.");
-      return;
-    }
-    toast.success(`Wali Asuh pengganti ${subShift} pada ${subDate} berhasil ditetapkan.`);
-  };
-
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
     const res = await fetch("/api/v1/admin/settings", {
@@ -183,7 +152,6 @@ export default function AdminPanelPage() {
   const TABS: Array<{ id: AdminTab; label: string; icon: typeof Upload }> = [
     { id: "csv", label: "Impor CSV Siswa", icon: FileSpreadsheet },
     { id: "qr", label: "Revoke Kartu QR", icon: RefreshCcw },
-    { id: "shift", label: "Substitute Shift", icon: CalendarClock },
     { id: "staff", label: "Staf & TA", icon: Users },
     { id: "matrix", label: "Matriks Izin", icon: SlidersHorizontal },
     { id: "settings", label: "Geofencing & Policy", icon: MapPin },
@@ -205,7 +173,7 @@ export default function AdminPanelPage() {
           <div>
             <h1 className="font-bold text-sm lg:text-base leading-tight">Panel Admin SR 8</h1>
             <p className="text-[11px] text-[var(--text-muted)]">
-              Impor CSV, Invalidasi Kartu QR, Shift Pengganti &amp; Geofencing
+              Impor CSV, Invalidasi Kartu QR, Otoritas Guru &amp; Geofencing
             </p>
           </div>
         </div>
@@ -327,91 +295,6 @@ export default function AdminPanelPage() {
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] min-h-[40px]"
             >
               <RefreshCcw className="w-4 h-4" /> Revoke &amp; Terbitkan Kartu Baru
-            </button>
-          </form>
-        ) : null}
-
-        {/* TAB 3: SUBSTITUTE SHIFT */}
-        {activeTab === "shift" ? (
-          <form
-            onSubmit={handleCreateSubstitution}
-            className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-4"
-          >
-            <div>
-              <h2 className="font-bold text-sm">Penugasan Wali Asuh Pengganti Sementara</h2>
-              <p className="text-xs text-[var(--text-muted)] mt-1">
-                Memberikan akses <em>Read</em> &amp; <em>Write Session</em> sementara untuk 1 kelompok asuh dan 1 shift pada tanggal tertentu tanpa mengubah jadwal permanen.
-              </p>
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Tanggal Penggantian</label>
-                <input
-                  type="date"
-                  required
-                  value={subDate}
-                  onChange={(e) => setSubDate(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Shift</label>
-                <select
-                  value={subShift}
-                  onChange={(e) => setSubShift(e.target.value as "SHIFT_1" | "SHIFT_2" | "SHIFT_3")}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
-                >
-                  <option value="SHIFT_1">SHIFT_1 (Pagi)</option>
-                  <option value="SHIFT_2">SHIFT_2 (Sore)</option>
-                  <option value="SHIFT_3">SHIFT_3 (Malam)</option>
-                </select>
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">UUID Kelompok Asuh</label>
-                <input
-                  type="text"
-                  required
-                  value={subGroup}
-                  onChange={(e) => setSubGroup(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">Alasan</label>
-                <input
-                  type="text"
-                  required
-                  value={subReason}
-                  onChange={(e) => setSubReason(e.target.value)}
-                  className="w-full px-3 py-2 text-sm rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">UUID Wali Asuh Utama</label>
-                <input
-                  type="text"
-                  required
-                  value={subOriginal}
-                  onChange={(e) => setSubOriginal(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="text-xs font-semibold text-[var(--text-muted)]">UUID Wali Asuh Pengganti</label>
-                <input
-                  type="text"
-                  required
-                  value={subReplacement}
-                  onChange={(e) => setSubReplacement(e.target.value)}
-                  className="w-full px-3 py-2 text-xs font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
-                />
-              </div>
-            </div>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] min-h-[40px]"
-            >
-              <CalendarClock className="w-4 h-4" /> Tetapkan Substitute Shift
             </button>
           </form>
         ) : null}
