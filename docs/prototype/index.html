@@ -3,68 +3,74 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SIMPES SR 8 Kabupaten Tangerang — Prototype UI/UX Interaktif</title>
+  <title>SIMPES SR 8 Kabupaten Tangerang — Prototype UI/UX v1.1</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
   <style>
-    /* ===== DESIGN TOKENS (LIGHT / DARK + 4 ACCENT PRESETS) ===== */
+    /* ===== DESIGN TOKENS (SKYMETRICS MATTE DARK + CONCEPTZILLA LIGHT + 4 ACCENTS) ===== */
     :root {
-      --bg-canvas: #F8FAFC;
+      --bg-canvas: #F6F7F9;
       --bg-surface: #FFFFFF;
-      --bg-subtle: #F1F5F9;
-      --border: #E2E8F0;
-      --text-primary: #0F172A;
-      --text-muted: #475569;
+      --bg-subtle: #ECEEF2;
+      --border: #E5E7EB;
+      --text-primary: #111827;
+      --text-muted: #64748B;
+      --dock-bg: #111214;
+      --dock-fg: #9CA3AF;
       --accent: #1E3A8A;
+      --accent-2: #2563EB;
       --accent-soft: #DBEAFE;
       --accent-fg: #FFFFFF;
-      --success: #15803D;
+      --success: #16A34A;
       --success-bg: #DCFCE7;
-      --warning: #B45309;
+      --warning: #D97706;
       --warning-bg: #FEF3C7;
-      --danger: #B91C1C;
+      --danger: #DC2626;
       --danger-bg: #FEE2E2;
-      --info: #0369A1;
+      --info: #0284C7;
       --info-bg: #E0F2FE;
-      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.04);
+      --shadow-float: 0 12px 30px rgba(17, 24, 39, 0.18);
     }
 
     [data-theme="dark"] {
-      --bg-canvas: #0B1120;
-      --bg-surface: #111827;
-      --bg-subtle: #1E293B;
-      --border: #1F2937;
+      --bg-canvas: #0A0B0C;
+      --bg-surface: #141619;
+      --bg-subtle: #1E2126;
+      --border: #27272A;
       --text-primary: #F8FAFC;
       --text-muted: #94A3B8;
-      --success: #4ADE80;
-      --success-bg: rgba(21, 128, 61, 0.22);
+      --dock-bg: #1E2126;
+      --dock-fg: #94A3B8;
+      --success: #22C55E;
+      --success-bg: rgba(34, 197, 94, 0.16);
       --warning: #FBBF24;
-      --warning-bg: rgba(180, 83, 9, 0.25);
+      --warning-bg: rgba(251, 191, 36, 0.16);
       --danger: #F87171;
-      --danger-bg: rgba(185, 28, 28, 0.25);
+      --danger-bg: rgba(248, 113, 113, 0.16);
       --info: #38BDF8;
-      --info-bg: rgba(3, 105, 161, 0.25);
-      --shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+      --info-bg: rgba(56, 189, 248, 0.16);
+      --shadow-sm: none;
+      --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.55);
     }
 
-    /* Accent Presets */
-    [data-accent="navy"] { --accent: #1E3A8A; --accent-soft: #DBEAFE; --accent-fg: #FFFFFF; }
-    [data-theme="dark"][data-accent="navy"] { --accent: #3B82F6; --accent-soft: rgba(59, 130, 246, 0.2); --accent-fg: #FFFFFF; }
+    [data-accent="navy"] { --accent: #1E3A8A; --accent-2: #2563EB; --accent-soft: #DBEAFE; --accent-fg: #FFFFFF; }
+    [data-theme="dark"][data-accent="navy"] { --accent: #3B82F6; --accent-2: #1D4ED8; --accent-soft: rgba(59, 130, 246, 0.18); --accent-fg: #FFFFFF; }
 
-    [data-accent="maroon"] { --accent: #881337; --accent-soft: #FFE4E6; --accent-fg: #FFFFFF; }
-    [data-theme="dark"][data-accent="maroon"] { --accent: #E11D48; --accent-soft: rgba(225, 29, 72, 0.22); --accent-fg: #FFFFFF; }
+    [data-accent="maroon"] { --accent: #881337; --accent-2: #BE123C; --accent-soft: #FFE4E6; --accent-fg: #FFFFFF; }
+    [data-theme="dark"][data-accent="maroon"] { --accent: #F43F5E; --accent-2: #BE123C; --accent-soft: rgba(244, 63, 94, 0.18); --accent-fg: #FFFFFF; }
 
-    [data-accent="emerald"] { --accent: #047857; --accent-soft: #D1FAE5; --accent-fg: #FFFFFF; }
-    [data-theme="dark"][data-accent="emerald"] { --accent: #10B981; --accent-soft: rgba(16, 185, 129, 0.2); --accent-fg: #052E16; }
+    [data-accent="emerald"] { --accent: #047857; --accent-2: #10B981; --accent-soft: #D1FAE5; --accent-fg: #FFFFFF; }
+    [data-theme="dark"][data-accent="emerald"] { --accent: #10B981; --accent-2: #059669; --accent-soft: rgba(16, 185, 129, 0.18); --accent-fg: #052E16; }
 
-    [data-accent="indigo"] { --accent: #4338CA; --accent-soft: #E0E7FF; --accent-fg: #FFFFFF; }
-    [data-theme="dark"][data-accent="indigo"] { --accent: #6366F1; --accent-soft: rgba(99, 102, 241, 0.22); --accent-fg: #FFFFFF; }
+    [data-accent="indigo"] { --accent: #4338CA; --accent-2: #6366F1; --accent-soft: #E0E7FF; --accent-fg: #FFFFFF; }
+    [data-theme="dark"][data-accent="indigo"] { --accent: #6366F1; --accent-2: #4F46E5; --accent-soft: rgba(99, 102, 241, 0.2); --accent-fg: #FFFFFF; }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: 'Inter', system-ui, -apple-system, sans-serif;
-      background: #0F172A;
+      background: #090A0C;
       color: var(--text-primary);
       min-height: 100vh;
       display: flex;
@@ -74,7 +80,7 @@
 
     /* ===== PROTOTYPE CONTROL BAR ===== */
     .proto-bar {
-      background: #020617;
+      background: #000000;
       color: #E2E8F0;
       padding: 10px 18px;
       display: flex;
@@ -82,24 +88,17 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      border-bottom: 1px solid #1E293B;
-      font-size: 13px;
+      border-bottom: 1px solid #27272A;
+      font-size: 12.5px;
     }
     .proto-group { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
     .proto-label { color: #94A3B8; font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: .05em; }
     .proto-btn {
-      background: #1E293B;
-      color: #E2E8F0;
-      border: 1px solid #334155;
-      border-radius: 8px;
-      padding: 6px 11px;
-      font-size: 12px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: .15s;
+      background: #18181B; color: #E4E4E7; border: 1px solid #27272A;
+      border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 500; cursor: pointer; transition: .15s;
     }
-    .proto-btn:hover { background: #334155; }
-    .proto-btn.active { background: #3B82F6; border-color: #3B82F6; color: #FFF; }
+    .proto-btn:hover { background: #27272A; }
+    .proto-btn.active { background: #FFFFFF; border-color: #FFFFFF; color: #09090B; font-weight: 600; }
     .swatch {
       width: 22px; height: 22px; border-radius: 50%; cursor: pointer;
       border: 2px solid transparent; transition: transform .15s;
@@ -107,119 +106,119 @@
     .swatch:hover { transform: scale(1.1); }
     .swatch.active { border-color: #FFFFFF; box-shadow: 0 0 0 2px #3B82F6; }
 
-    /* ===== STAGE CONTAINER ===== */
+    /* ===== STAGE & APP FRAME ===== */
     .stage {
-      flex: 1;
-      display: flex;
-      justify-content: center;
-      align-items: flex-start;
-      padding: 20px 16px 40px;
-      overflow-y: auto;
+      flex: 1; display: flex; justify-content: center; align-items: flex-start;
+      padding: 20px 16px 40px; overflow-y: auto;
     }
     .app-frame {
-      background: var(--bg-canvas);
-      color: var(--text-primary);
-      border-radius: 20px;
-      border: 1px solid var(--border);
-      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
-      overflow: hidden;
-      transition: width .25s ease;
-      display: flex;
-      flex-direction: column;
+      background: var(--bg-canvas); color: var(--text-primary);
+      border-radius: 26px; border: 1px solid var(--border);
+      box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+      overflow: hidden; transition: width .25s ease;
+      display: flex; flex-direction: column; position: relative;
     }
-    .app-frame.mobile { width: 390px; min-height: 790px; max-height: 820px; }
-    .app-frame.desktop { width: 1180px; max-width: 100%; min-height: 760px; }
+    .app-frame.mobile { width: 392px; height: 812px; }
+    .app-frame.desktop { width: 1200px; max-width: 100%; min-height: 760px; border-radius: 18px; }
 
-    /* ===== LAYOUT SHELL ===== */
     .shell { display: flex; flex: 1; min-height: 0; position: relative; }
+
+    /* ===== DESKTOP SIDEBAR (SKYMETRICS / GROWLY STYLE) ===== */
     .sidebar {
-      width: 236px;
-      background: var(--bg-surface);
-      border-right: 1px solid var(--border);
-      padding: 18px 12px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      flex-shrink: 0;
+      width: 240px; background: var(--bg-surface); border-right: 1px solid var(--border);
+      padding: 18px 12px; display: flex; flex-direction: column; gap: 4px; flex-shrink: 0;
     }
     .app-frame.mobile .sidebar { display: none; }
     .brand {
-      display: flex; align-items: center; gap: 10px; padding: 6px 10px 16px;
-      border-bottom: 1px solid var(--border); margin-bottom: 8px;
+      display: flex; align-items: center; gap: 10px; padding: 4px 10px 16px;
+      border-bottom: 1px solid var(--border); margin-bottom: 10px;
     }
     .brand-badge {
-      width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: var(--accent-fg);
-      display: grid; place-items: center; font-weight: 700; font-size: 13px; flex-shrink: 0;
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-fg); display: grid; place-items: center; font-weight: 700; font-size: 13px;
     }
     .nav-item {
-      display: flex; align-items: center; gap: 10px; padding: 10px 12px;
-      border-radius: 10px; cursor: pointer; font-size: 13.5px; font-weight: 500;
+      display: flex; align-items: center; gap: 10px; padding: 9px 12px;
+      border-radius: 10px; cursor: pointer; font-size: 13px; font-weight: 500;
       color: var(--text-muted); border: none; background: transparent; width: 100%; text-align: left;
     }
     .nav-item:hover { background: var(--bg-subtle); color: var(--text-primary); }
     .nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 
-    .main-col { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+    .main-col { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; position: relative; }
     .unsynced-banner {
-      background: var(--warning-bg);
-      color: var(--warning);
-      padding: 9px 14px;
-      font-size: 12px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
+      background: var(--warning-bg); color: var(--warning);
+      padding: 8px 14px; font-size: 11.5px; font-weight: 600;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
       border-bottom: 1px solid var(--border);
     }
     .topbar {
-      background: var(--bg-surface);
-      border-bottom: 1px solid var(--border);
-      padding: 12px 18px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      background: var(--bg-surface); border-bottom: 1px solid var(--border);
+      padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
     }
-    .content { flex: 1; overflow-y: auto; padding: 16px; }
+    .content { flex: 1; overflow-y: auto; padding: 14px 16px 92px; }
+    .app-frame.desktop .content { padding: 20px 24px 32px; }
 
-    /* ===== MOBILE BOTTOM NAV ===== */
-    .bottom-nav {
+    /* ===== FLOATING CAPSULE BOTTOM DOCK (RONAS IT STYLE) ===== */
+    .floating-dock-wrap {
       display: none;
-      background: var(--bg-surface);
-      border-top: 1px solid var(--border);
-      padding: 6px 8px 10px;
-      grid-template-columns: repeat(5, 1fr);
-      align-items: end;
-      gap: 2px;
+      position: absolute; left: 16px; right: 16px; bottom: 14px; z-index: 20;
+      pointer-events: none;
     }
-    .app-frame.mobile .bottom-nav { display: grid; }
-    .bnav-btn {
-      display: flex; flex-direction: column; align-items: center; gap: 3px;
-      border: none; background: transparent; color: var(--text-muted);
-      font-size: 10.5px; font-weight: 500; cursor: pointer; padding: 4px 0;
+    .app-frame.mobile .floating-dock-wrap { display: flex; justify-content: center; }
+    .floating-dock {
+      pointer-events: auto;
+      background: var(--dock-bg);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 999px;
+      padding: 6px 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      width: 100%; max-width: 344px;
+      box-shadow: var(--shadow-float);
     }
-    .bnav-btn.active { color: var(--accent); font-weight: 700; }
-    .fab-scan {
-      width: 50px; height: 50px; border-radius: 50%;
-      background: var(--accent); color: var(--accent-fg);
-      display: grid; place-items: center; font-size: 20px;
-      box-shadow: 0 6px 16px rgba(30, 58, 138, 0.35);
-      margin-top: -18px; border: 3px solid var(--bg-surface);
+    .dock-btn {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: none; background: transparent; color: var(--dock-fg);
+      display: grid; place-items: center; font-size: 18px; cursor: pointer; transition: .15s;
+    }
+    .dock-btn.active { background: #FFFFFF; color: #111214; }
+    .dock-scan {
+      height: 44px; padding: 0 16px; border-radius: 999px;
+      border: none; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: var(--accent-fg); font-size: 12.5px; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 6px; cursor: pointer;
     }
 
-    /* ===== CARDS, BADGES, BUTTONS ===== */
+    /* ===== CARDS, PILLS, STACKED BAR ===== */
     .card {
-      background: var(--bg-surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 14px;
-      box-shadow: var(--shadow);
+      background: var(--bg-surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 14px; box-shadow: var(--shadow-sm);
     }
     .grid-kpi { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 14px; }
-    .app-frame.mobile .grid-kpi { grid-template-columns: repeat(2, 1fr); }
+    .app-frame.mobile .grid-kpi { grid-template-columns: repeat(2, 1fr); gap: 10px; }
     .kpi-label { font-size: 11.5px; color: var(--text-muted); font-weight: 500; }
-    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 4px; letter-spacing: -.02em; }
+    .delta { font-size: 10.5px; font-weight: 600; padding: 2px 7px; border-radius: 999px; }
+
+    /* 5-Day Date Strip (Ronas IT) */
+    .date-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 14px; }
+    .date-pill {
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px;
+      padding: 8px 4px; text-align: center; cursor: pointer; font-size: 11px; color: var(--text-muted);
+    }
+    .date-pill strong { display: block; font-size: 14px; color: var(--text-primary); margin-top: 2px; }
+    .date-pill.active { background: var(--accent); border-color: var(--accent); color: rgba(255,255,255,0.85); }
+    .date-pill.active strong { color: #FFFFFF; }
+
+    /* Proportional Stacked Bar (Conceptzilla / Skymetrics) */
+    .stacked-bar {
+      display: flex; height: 10px; border-radius: 999px; overflow: hidden;
+      background: var(--bg-subtle); gap: 2px; margin: 10px 0;
+    }
+    .seg-present { background: var(--success); }
+    .seg-late { background: var(--warning); }
+    .seg-missing { background: var(--border); }
 
     .badge {
       display: inline-flex; align-items: center; gap: 4px;
@@ -233,41 +232,40 @@
 
     .btn {
       display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      border-radius: 9px; padding: 9px 14px; font-size: 13px; font-weight: 600;
-      cursor: pointer; border: 1px solid transparent; transition: .15s; min-height: 40px;
+      border-radius: 999px; padding: 9px 15px; font-size: 12.5px; font-weight: 600;
+      cursor: pointer; border: 1px solid transparent; transition: .15s; min-height: 38px;
     }
     .btn-primary { background: var(--accent); color: var(--accent-fg); }
     .btn-primary:hover { filter: brightness(1.08); }
+    .btn-dark { background: #111214; color: #FFFFFF; }
+    [data-theme="dark"] .btn-dark { background: #FFFFFF; color: #111214; }
     .btn-outline { background: var(--bg-surface); color: var(--text-primary); border-color: var(--border); }
     .btn-outline:hover { background: var(--bg-subtle); }
-    .btn-sm { padding: 5px 10px; font-size: 11.5px; min-height: 32px; }
+    .btn-sm { padding: 5px 11px; font-size: 11.5px; min-height: 30px; }
 
-    /* ===== QR SCANNER SPLIT VIEW ===== */
-    .scanner-wrap { display: flex; flex-direction: column; gap: 12px; height: 100%; }
-    .app-frame.desktop .scanner-wrap { display: grid; grid-template-columns: 1.1fr 1fr; align-items: start; }
+    .avatar-stack { display: flex; }
+    .avatar-sm {
+      width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--bg-surface);
+      background: var(--accent-soft); color: var(--accent);
+      display: grid; place-items: center; font-size: 10px; font-weight: 700; margin-left: -7px;
+    }
+    .avatar-sm:first-child { margin-left: 0; }
+
+    /* ===== SCANNER SPLIT VIEW ===== */
+    .scanner-wrap { display: flex; flex-direction: column; gap: 12px; }
+    .app-frame.desktop .scanner-wrap { display: grid; grid-template-columns: 1.05fr 1fr; align-items: start; gap: 16px; }
     .camera-box {
-      background: #090D16;
-      border-radius: 14px;
-      padding: 16px;
-      color: #F8FAFC;
-      position: relative;
-      min-height: 250px;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      border: 2px solid #1E293B;
-      transition: border-color .2s;
+      background: #090B0E; border-radius: 18px; padding: 14px; color: #F8FAFC;
+      min-height: 245px; display: flex; flex-direction: column; justify-content: space-between;
+      border: 2px solid #27272A; transition: border-color .2s;
     }
-    .camera-box.flash-ok { border-color: #22C55E; box-shadow: inset 0 0 36px rgba(34, 197, 94, 0.25); }
-    .camera-box.flash-warn { border-color: #F59E0B; box-shadow: inset 0 0 36px rgba(245, 158, 11, 0.25); }
+    .camera-box.flash-ok { border-color: #22C55E; box-shadow: inset 0 0 40px rgba(34, 197, 94, 0.25); }
+    .camera-box.flash-warn { border-color: #F59E0B; box-shadow: inset 0 0 40px rgba(245, 158, 11, 0.25); }
     .reticle {
-      width: 148px; height: 148px; margin: 14px auto;
-      border: 2px dashed rgba(255,255,255,0.45);
-      border-radius: 16px;
-      display: grid; place-items: center; text-align: center; font-size: 11.5px; color: #94A3B8;
+      width: 140px; height: 140px; margin: 12px auto;
+      border: 2px dashed rgba(255,255,255,0.4); border-radius: 18px;
+      display: grid; place-items: center; text-align: center; font-size: 11px; color: #94A3B8;
     }
-    .progress-track { height: 8px; background: var(--bg-subtle); border-radius: 999px; overflow: hidden; margin: 8px 0 12px; }
-    .progress-fill { height: 100%; background: var(--accent); transition: width .25s ease; }
     .list-row {
       display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: 10px 0; border-bottom: 1px solid var(--border);
@@ -275,35 +273,44 @@
     .list-row:last-child { border-bottom: none; }
     .avatar {
       width: 36px; height: 36px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
-      display: grid; place-items: center; font-weight: 700; font-size: 12.5px; flex-shrink: 0;
+      display: grid; place-items: center; font-weight: 700; font-size: 12px; flex-shrink: 0;
     }
 
-    /* ===== PROFILE 360 TABS ===== */
+    /* ===== GROWLY HERO PROFILE CARD ===== */
+    .hero-profile {
+      background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #FFFFFF; border-radius: 18px; padding: 18px; margin-bottom: 12px;
+    }
+    .ring-wrap { position: relative; width: 64px; height: 64px; flex-shrink: 0; }
+    .ring-avatar {
+      position: absolute; inset: 7px; border-radius: 50%;
+      background: rgba(255,255,255,0.2); backdrop-filter: blur(4px);
+      display: grid; place-items: center; font-weight: 700; font-size: 18px; color: #FFFFFF;
+    }
     .tabs {
-      display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--border);
-      margin: 14px 0; padding-bottom: 1px;
+      display: flex; gap: 6px; overflow-x: auto; margin: 12px 0; padding-bottom: 2px;
     }
-    .tab-btn {
-      padding: 9px 13px; border: none; background: transparent; color: var(--text-muted);
-      font-size: 12.5px; font-weight: 600; cursor: pointer; white-space: nowrap;
-      border-bottom: 2px solid transparent;
+    .tab-pill {
+      padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border);
+      background: var(--bg-surface); color: var(--text-muted);
+      font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap;
     }
-    .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+    .tab-pill.active { background: #111214; border-color: #111214; color: #FFFFFF; }
+    [data-theme="dark"] .tab-pill.active { background: #FFFFFF; border-color: #FFFFFF; color: #111214; }
     .readonly-banner {
-      background: var(--info-bg); color: var(--info);
-      border-radius: 10px; padding: 10px 12px; font-size: 12px; font-weight: 500;
-      margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--info-bg); color: var(--info); border-radius: 12px;
+      padding: 10px 12px; font-size: 12px; font-weight: 500; margin-bottom: 10px;
     }
 
     /* ===== MODAL ===== */
     .modal-backdrop {
-      position: absolute; inset: 0; background: rgba(2, 6, 23, 0.65);
+      position: absolute; inset: 0; background: rgba(0, 0, 0, 0.65);
       display: none; place-items: center; padding: 16px; z-index: 30;
     }
     .modal-backdrop.open { display: grid; }
     .modal-box {
-      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px;
-      padding: 18px; width: 100%; max-width: 360px; box-shadow: 0 20px 50px rgba(0,0,0,0.4);
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 18px;
+      padding: 18px; width: 100%; max-width: 356px; box-shadow: var(--shadow-float);
     }
     .hidden { display: none !important; }
   </style>
@@ -312,18 +319,18 @@
   <!-- PROTOTYPE CONTROL BAR -->
   <div class="proto-bar">
     <div class="proto-group">
-      <strong>SIMPES SR 8 — UI/UX Prototype</strong>
-      <span class="badge badge-info">v2.0 Interactive</span>
+      <strong>SIMPES SR 8 — Prototype v1.1</strong>
+      <span class="badge badge-info">5 Dribbble Refs Aligned</span>
     </div>
     <div class="proto-group">
       <span class="proto-label">Viewport:</span>
-      <button class="proto-btn active" id="vpMobile" onclick="setViewport('mobile')">Mobile PWA (390px)</button>
-      <button class="proto-btn" id="vpDesktop" onclick="setViewport('desktop')">Desktop (1180px)</button>
+      <button class="proto-btn active" id="vpMobile" onclick="setViewport('mobile')">Mobile PWA (392px)</button>
+      <button class="proto-btn" id="vpDesktop" onclick="setViewport('desktop')">Desktop (1200px)</button>
     </div>
     <div class="proto-group">
-      <span class="proto-label">Mode:</span>
+      <span class="proto-label">Theme:</span>
       <button class="proto-btn active" id="modeLight" onclick="setTheme('light')">☀ Light</button>
-      <button class="proto-btn" id="modeDark" onclick="setTheme('dark')">☾ Dark (Shift 3)</button>
+      <button class="proto-btn" id="modeDark" onclick="setTheme('dark')">☾ Matte Dark (Shift 3)</button>
     </div>
     <div class="proto-group">
       <span class="proto-label">Accent:</span>
@@ -351,50 +358,94 @@
           <button class="nav-item" data-screen="scanner" onclick="switchScreen('scanner')">📷 Scan Absensi QR</button>
           <button class="nav-item" data-screen="profile" onclick="switchScreen('profile')">👤 Profil Siswa 360°</button>
           <div style="margin-top:auto;padding-top:12px;border-top:1px solid var(--border);font-size:11.5px;color:var(--text-muted)">
-            <div><strong>Wali Asuh • Shift 2</strong></div>
-            <div>Kelompok A-01 (8 siswa)</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+              <strong style="color:var(--text-primary)">Kelompok A-01</strong>
+              <div class="avatar-stack">
+                <span class="avatar-sm" title="Shift 1: Pak Hendra">H</span>
+                <span class="avatar-sm" title="Shift 2: Ibu Sari">S</span>
+                <span class="avatar-sm" title="Shift 3: Pak Dimas">D</span>
+              </div>
+            </div>
+            <div>Wali Asuh • Shift 2 (15:00–23:00)</div>
           </div>
         </aside>
 
-        <!-- MAIN CONTENT COLUMN -->
+        <!-- MAIN COLUMN -->
         <div class="main-col">
-          <!-- PERSISTENT UNSYNCED BANNER -->
           <div class="unsynced-banner" id="unsyncedBanner">
-            <span>⚠ 1 sesi lokal (Shift 2 • <span id="bannerCount">6</span> siswa) belum disinkronkan</span>
-            <button class="btn btn-primary btn-sm" onclick="switchScreen('scanner')">Kirim</button>
+            <span>⚠ 1 sesi Shift 2 (<span id="bannerCount">6</span> siswa) belum sync</span>
+            <button class="btn btn-dark btn-sm" onclick="switchScreen('scanner')">Kirim</button>
           </div>
 
-          <!-- TOP BAR -->
           <header class="topbar">
             <div>
-              <div style="font-weight:700;font-size:14.5px" id="topTitle">Dashboard Wali Asuh</div>
-              <div style="font-size:11.5px;color:var(--text-muted)">TA 2026/2027 Ganjil • Kelompok A-01 (Shift 2)</div>
+              <div style="font-weight:700;font-size:14.5px" id="topTitle">Beranda Shift 2</div>
+              <div style="font-size:11px;color:var(--text-muted)">TA 2026/2027 • Kelompok A-01 (8 Siswa)</div>
             </div>
             <span class="badge badge-success">● Offline Siap</span>
           </header>
 
           <!-- SCREEN 1: DASHBOARD -->
           <main class="content" id="screen-dashboard">
+            <!-- 5-DAY HORIZONTAL DATE SELECTOR (RONAS IT) -->
+            <div class="date-strip">
+              <div class="date-pill">Sen<strong>26</strong></div>
+              <div class="date-pill">Sel<strong>27</strong></div>
+              <div class="date-pill">Rab<strong>28</strong></div>
+              <div class="date-pill active">Kam<strong>29</strong></div>
+              <div class="date-pill">Jum<strong>30</strong></div>
+            </div>
+
+            <!-- KPI ROW (SKYMETRICS DELTA PILLS) -->
             <div class="grid-kpi">
-              <div class="card"><div class="kpi-label">Siswa Asuh</div><div class="kpi-val mono">8</div></div>
-              <div class="card"><div class="kpi-label">Sudah Scan</div><div class="kpi-val mono" style="color:var(--success)" id="dashScanned">6</div></div>
-              <div class="card"><div class="kpi-label">Belum Absen</div><div class="kpi-val mono" style="color:var(--warning)" id="dashMissing">2</div></div>
-              <div class="card"><div class="kpi-label">Geofence</div><div class="kpi-val mono" style="font-size:16px;color:var(--success)">142m ✓</div></div>
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span class="kpi-label">Sudah Scan</span>
+                  <span class="delta badge-success">+2</span>
+                </div>
+                <div class="kpi-val mono" id="dashScanned">6</div>
+              </div>
+              <div class="card">
+                <div style="display:flex;justify-content:space-between;align-items:center">
+                  <span class="kpi-label">Belum Absen</span>
+                  <span class="delta badge-warning">Aktif</span>
+                </div>
+                <div class="kpi-val mono" id="dashMissing">2</div>
+              </div>
+              <div class="card">
+                <div class="kpi-label">Kehadiran Pekan</div>
+                <div class="kpi-val mono" style="color:var(--success)">96%</div>
+              </div>
+              <div class="card">
+                <div class="kpi-label">Geofence SR 8</div>
+                <div class="kpi-val mono" style="font-size:16px;color:var(--success)">142m ✓</div>
+              </div>
             </div>
 
-            <div class="card" style="margin-bottom:14px">
-              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-                <strong style="font-size:13.5px">Aksi Cepat Shift 2</strong>
-                <span class="badge badge-neutral">15:00 – 23:00</span>
+            <!-- PROPORTIONAL STACKED BAR (CONCEPTZILLA / SKYMETRICS) -->
+            <div class="card" style="margin-bottom:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <strong style="font-size:13px">Proporsi Kehadiran Shift 2</strong>
+                <span class="mono" style="font-size:11.5px;color:var(--text-muted)" id="propRatio">6 / 8 Siswa</span>
               </div>
-              <div style="display:flex;gap:8px;flex-wrap:wrap">
-                <button class="btn btn-primary" style="flex:1" onclick="switchScreen('scanner')">📷 Lanjutkan Scan QR</button>
-                <button class="btn btn-outline" onclick="switchScreen('profile')">👤 Lihat Profil 360°</button>
+              <div class="stacked-bar">
+                <div class="seg-present" id="segPresent" style="width:62.5%"></div>
+                <div class="seg-late" id="segLate" style="width:12.5%"></div>
+                <div class="seg-missing" id="segMissing" style="width:25%"></div>
+              </div>
+              <div style="display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--text-muted)">
+                <span><strong style="color:var(--success)">●</strong> Hadir (<span id="legPresent">5</span>)</span>
+                <span><strong style="color:var(--warning)">●</strong> Terlambat (<span id="legLate">1</span>)</span>
+                <span><strong>●</strong> Belum (<span id="legMiss">2</span>)</span>
               </div>
             </div>
 
+            <!-- MISSING STUDENTS CARD -->
             <div class="card">
-              <div style="font-weight:700;font-size:13.5px;margin-bottom:8px">Siswa Belum Absen (Kelompok A-01)</div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+                <strong style="font-size:13px">Belum Absen (Kelompok A-01)</strong>
+                <button class="btn btn-primary btn-sm" onclick="switchScreen('scanner')">📷 Scan QR</button>
+              </div>
               <div id="dashMissingList"></div>
             </div>
           </main>
@@ -402,114 +453,115 @@
           <!-- SCREEN 2: QR SCANNER SPLIT VIEW -->
           <main class="content hidden" id="screen-scanner">
             <div class="scanner-wrap">
-              <!-- TOP 55%: CAMERA VIEW -->
               <div class="camera-box" id="cameraBox">
                 <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-                  <span class="badge badge-info">Shift 2 • A-01</span>
-                  <span class="badge badge-success">📍 142m • Dalam Radius</span>
+                  <span class="badge badge-info">Shift 2 • Kelompok A-01</span>
+                  <span class="badge badge-success">📍 142m • VALID</span>
                 </div>
                 <div class="reticle">
                   <div>
-                    <div style="font-size:26px;margin-bottom:4px">⬚</div>
-                    Arahkan ke Kartu QR Siswa<br>
-                    <span class="mono" style="font-size:10px;color:#64748B">0 API Hit • IndexedDB Lokal</span>
+                    <div style="font-size:24px;margin-bottom:4px">⬚</div>
+                    Bidik QR Kartu Siswa<br>
+                    <span class="mono" style="font-size:10px;color:#64748B">0 API Hit • IndexedDB</span>
                   </div>
                 </div>
                 <div style="display:flex;flex-direction:column;gap:8px">
-                  <div id="scanToast" style="font-size:12px;text-align:center;min-height:18px;color:#CBD5E1">
+                  <div id="scanToast" style="font-size:11.5px;text-align:center;min-height:16px;color:#CBD5E1">
                     Siap memindai qr_token 128-bit...
                   </div>
                   <button class="btn btn-primary" onclick="simulateScan()">⚡ Simulasi Scan QR Berikutnya</button>
                 </div>
               </div>
 
-              <!-- BOTTOM 45%: BOTTOM SHEET -->
               <div class="card" style="display:flex;flex-direction:column;gap:8px">
                 <div style="display:flex;justify-content:space-between;align-items:center">
-                  <strong style="font-size:13.5px" id="progressLabel">6 / 8 Siswa Tercatat</strong>
+                  <strong style="font-size:13px" id="progressLabel">6 / 8 Siswa Tercatat</strong>
                   <span class="badge badge-warning">Draf Lokal</span>
                 </div>
-                <div class="progress-track"><div class="progress-fill" id="progressFill" style="width:75%"></div></div>
-
-                <div style="display:flex;gap:6px">
-                  <button class="btn btn-sm btn-primary" id="filterMissingBtn" onclick="setScannerFilter('missing')">Belum Absen (<span id="cntMiss">2</span>)</button>
-                  <button class="btn btn-sm btn-outline" id="filterDoneBtn" onclick="setScannerFilter('done')">Sudah Tercatat (<span id="cntDone">6</span>)</button>
+                <div class="stacked-bar" style="margin:2px 0 6px">
+                  <div class="seg-present" id="scanBarFill" style="width:75%"></div>
                 </div>
-
-                <div id="scannerList" style="max-height:210px;overflow-y:auto"></div>
-
-                <button class="btn btn-primary" style="width:100%;margin-top:6px" onclick="openSyncModal()">
-                  ☁ Selesaikan &amp; Sinkronkan Sesi (1 Batch API)
+                <div style="display:flex;gap:6px">
+                  <button class="tab-pill active" id="filterMissingBtn" onclick="setScannerFilter('missing')">Belum Absen (<span id="cntMiss">2</span>)</button>
+                  <button class="tab-pill" id="filterDoneBtn" onclick="setScannerFilter('done')">Tercatat (<span id="cntDone">6</span>)</button>
+                </div>
+                <div id="scannerList" style="max-height:190px;overflow-y:auto"></div>
+                <button class="btn btn-dark" style="width:100%;margin-top:4px" onclick="openSyncModal()">
+                  ☁ Selesaikan &amp; Sinkronkan (1 Batch API)
                 </button>
               </div>
             </div>
           </main>
 
-          <!-- SCREEN 3: STUDENT 360 PROFILE -->
+          <!-- SCREEN 3: STUDENT 360 PROFILE (GROWLY HERO + 5 PILL TABS) -->
           <main class="content hidden" id="screen-profile">
-            <div class="card">
-              <div style="display:flex;align-items:center;gap:12px">
-                <div class="avatar" style="width:48px;height:48px;font-size:16px">AF</div>
+            <div class="hero-profile">
+              <div style="display:flex;align-items:center;gap:14px">
+                <!-- CIRCULAR ATTENDANCE RING (GROWLY) -->
+                <div class="ring-wrap">
+                  <svg viewBox="0 0 64 64" width="64" height="64" style="transform:rotate(-90deg)">
+                    <circle cx="32" cy="32" r="28" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="4" />
+                    <circle cx="32" cy="32" r="28" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-dasharray="176" stroke-dashoffset="7" stroke-linecap="round" />
+                  </svg>
+                  <div class="ring-avatar">AF</div>
+                </div>
                 <div style="flex:1;min-width:0">
                   <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
-                    <strong style="font-size:15px">Ahmad Fauzi</strong>
-                    <span class="badge badge-success">Aktif</span>
+                    <strong style="font-size:16px">Ahmad Fauzi</strong>
+                    <span class="badge" style="background:rgba(255,255,255,0.2);color:#FFF">Aktif</span>
                   </div>
-                  <div class="mono" style="font-size:11.5px;color:var(--text-muted);margin-top:2px">
-                    SR8-2026-0001 • Kelas VII-A • Kelompok A-01
-                  </div>
+                  <div class="mono" style="font-size:11.5px;opacity:.88;margin-top:3px">SR8-2026-0001 • VII-A • A-01</div>
                 </div>
               </div>
-              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--border);text-align:center">
-                <div><div class="kpi-label">Kehadiran</div><div class="mono" style="font-weight:700;color:var(--success)">96%</div></div>
-                <div><div class="kpi-label">Prestasi</div><div class="mono" style="font-weight:700">3</div></div>
-                <div><div class="kpi-label">Rapor</div><div class="mono" style="font-weight:700;color:var(--accent)">87.4</div></div>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.2);text-align:center">
+                <div><div style="font-size:11px;opacity:.8">Kehadiran</div><div class="mono" style="font-size:16px;font-weight:700">96%</div></div>
+                <div><div style="font-size:11px;opacity:.8">Prestasi</div><div class="mono" style="font-size:16px;font-weight:700">3</div></div>
+                <div><div style="font-size:11px;opacity:.8">Rata Rapor</div><div class="mono" style="font-size:16px;font-weight:700">87.4</div></div>
               </div>
             </div>
 
             <div class="tabs">
-              <button class="tab-btn active" onclick="switchTab('umum', this)">Profil Umum</button>
-              <button class="tab-btn" onclick="switchTab('absensi', this)">Absensi</button>
-              <button class="tab-btn" onclick="switchTab('prestasi', this)">Prestasi</button>
-              <button class="tab-btn" onclick="switchTab('rapor', this)">Nilai Rapor</button>
-              <button class="tab-btn" onclick="switchTab('catatan', this)">Catatan Perkembangan</button>
+              <button class="tab-pill active" onclick="switchTab('umum', this)">Profil Umum</button>
+              <button class="tab-pill" onclick="switchTab('absensi', this)">Absensi</button>
+              <button class="tab-pill" onclick="switchTab('prestasi', this)">Prestasi</button>
+              <button class="tab-pill" onclick="switchTab('rapor', this)">Nilai Rapor</button>
+              <button class="tab-pill" onclick="switchTab('catatan', this)">Perkembangan</button>
             </div>
 
             <div class="card" id="profileTabBody"></div>
           </main>
 
-          <!-- MOBILE BOTTOM NAV -->
-          <nav class="bottom-nav">
-            <button class="bnav-btn active" data-screen="dashboard" onclick="switchScreen('dashboard')"><span>🏠</span>Beranda</button>
-            <button class="bnav-btn" data-screen="profile" onclick="switchScreen('profile')"><span>👤</span>Siswa</button>
-            <button class="bnav-btn" data-screen="scanner" onclick="switchScreen('scanner')">
-              <div class="fab-scan">📷</div>
-              <span style="color:var(--accent);font-weight:700">Scan QR</span>
-            </button>
-            <button class="bnav-btn" onclick="openSyncModal()"><span>☁</span>Sync</button>
-            <button class="bnav-btn" onclick="toggleQuickTheme()"><span>🌗</span>Tema</button>
-          </nav>
+          <!-- FLOATING DARK CAPSULE DOCK (RONAS IT STYLE) -->
+          <div class="floating-dock-wrap">
+            <nav class="floating-dock">
+              <button class="dock-btn active" data-screen="dashboard" title="Beranda" onclick="switchScreen('dashboard')">🏠</button>
+              <button class="dock-btn" data-screen="profile" title="Profil Siswa" onclick="switchScreen('profile')">👤</button>
+              <button class="dock-scan" data-screen="scanner" onclick="switchScreen('scanner')">📷 Scan QR</button>
+              <button class="dock-btn" title="Sinkronkan" onclick="openSyncModal()">☁</button>
+              <button class="dock-btn" title="Ganti Tema" onclick="toggleQuickTheme()">🌗</button>
+            </nav>
+          </div>
         </div>
 
-        <!-- PARTIAL SUCCESS SYNC MODAL -->
+        <!-- PARTIAL SUCCESS MODAL -->
         <div class="modal-backdrop" id="syncModal">
           <div class="modal-box">
-            <div style="font-weight:700;font-size:15px;margin-bottom:6px">Hasil Sinkronisasi Batch (Partial Success)</div>
-            <p style="font-size:12.5px;color:var(--text-muted);margin-bottom:12px">
-              1 permintaan API dikirim ke <span class="mono">/api/v1/attendance/sessions/sync</span>. Geofence: <strong>142m (VALID)</strong>.
+            <div style="font-weight:700;font-size:15px;margin-bottom:6px">Sinkronisasi Batch (Partial Success)</div>
+            <p style="font-size:12px;color:var(--text-muted);margin-bottom:12px">
+              1 hit ke <span class="mono">/api/v1/attendance/sessions/sync</span> • Geofence: <strong>142m (VALID)</strong>.
             </p>
             <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:14px">
-              <div class="badge badge-success" style="justify-content:space-between;padding:8px 10px">
+              <div class="badge badge-success" style="justify-content:space-between;padding:8px 12px">
                 <span>✓ Tersimpan ke server</span><strong class="mono" id="syncOkCount">5 siswa</strong>
               </div>
-              <div class="badge badge-danger" style="justify-content:space-between;padding:8px 10px">
-                <span>✕ Ditolak (1 entri — tidak menggagalkan batch)</span>
+              <div class="badge badge-danger" style="justify-content:space-between;padding:8px 12px">
+                <span>✕ Ditolak (1 entri — batch tetap sukses)</span>
               </div>
-              <div style="font-size:11.5px;background:var(--bg-subtle);padding:8px 10px;border-radius:8px;color:var(--text-muted)">
-                <strong>Rizky Pratama</strong> — Kartu QR lama sudah di-revoke Admin. Gunakan <em>Manual Fallback</em> atau kartu baru.
+              <div style="font-size:11.5px;background:var(--bg-subtle);padding:9px 11px;border-radius:10px;color:var(--text-muted)">
+                <strong>Rizky Pratama</strong> — Kartu QR lama telah di-revoke Admin. Gunakan <em>Lupa Kartu</em> atau kartu baru.
               </div>
             </div>
-            <button class="btn btn-primary" style="width:100%" onclick="confirmSyncDone()">Tutup &amp; Tandai Tersinkronisasi</button>
+            <button class="btn btn-primary" style="width:100%" onclick="confirmSyncDone()">Selesai &amp; Tandai Tersinkronisasi</button>
           </div>
         </div>
       </div>
@@ -543,8 +595,7 @@
       document.getElementById('modeDark').classList.toggle('active', theme === 'dark');
     }
     function toggleQuickTheme() {
-      const cur = document.documentElement.getAttribute('data-theme');
-      setTheme(cur === 'light' ? 'dark' : 'light');
+      setTheme(document.documentElement.getAttribute('data-theme') === 'light' ? 'dark' : 'light');
     }
     function setAccent(accent, el) {
       document.documentElement.setAttribute('data-accent', accent);
@@ -558,43 +609,48 @@
       document.querySelectorAll('[data-screen]').forEach(el => {
         el.classList.toggle('active', el.getAttribute('data-screen') === name);
       });
-      const titles = {
-        dashboard: 'Dashboard Wali Asuh',
-        scanner: 'Scan Absensi QR (Offline)',
-        profile: 'Profil Lengkap Siswa 360°'
-      };
+      const titles = { dashboard: 'Beranda Shift 2', scanner: 'Scan Absensi QR (Offline)', profile: 'Profil Siswa 360°' };
       document.getElementById('topTitle').textContent = titles[name];
     }
 
     function renderAttendanceUI() {
+      const present = students.filter(s => s.status === 'PRESENT').length;
+      const late = students.filter(s => s.status === 'LATE').length;
       const done = students.filter(s => s.status !== null);
       const miss = students.filter(s => s.status === null);
+      const total = students.length;
+
       document.getElementById('dashScanned').textContent = done.length;
       document.getElementById('dashMissing').textContent = miss.length;
       document.getElementById('bannerCount').textContent = done.length;
-      document.getElementById('progressLabel').textContent = `${done.length} / ${students.length} Siswa Tercatat`;
-      document.getElementById('progressFill').style.width = `${(done.length / students.length) * 100}%`;
+      document.getElementById('propRatio').textContent = `${done.length} / ${total} Siswa`;
+      document.getElementById('segPresent').style.width = `${(present / total) * 100}%`;
+      document.getElementById('segLate').style.width = `${(late / total) * 100}%`;
+      document.getElementById('segMissing').style.width = `${(miss.length / total) * 100}%`;
+      document.getElementById('legPresent').textContent = present;
+      document.getElementById('legLate').textContent = late;
+      document.getElementById('legMiss').textContent = miss.length;
+      document.getElementById('progressLabel').textContent = `${done.length} / ${total} Siswa Tercatat`;
+      document.getElementById('scanBarFill').style.width = `${(done.length / total) * 100}%`;
       document.getElementById('cntMiss').textContent = miss.length;
       document.getElementById('cntDone').textContent = done.length;
       document.getElementById('syncOkCount').textContent = `${Math.max(done.length - 1, 0)} siswa`;
       document.getElementById('unsyncedBanner').classList.toggle('hidden', isSynced);
 
-      // Dashboard missing list
       document.getElementById('dashMissingList').innerHTML = miss.length === 0
-        ? '<div class="badge badge-success">✓ Semua 8 siswa telah tercatat</div>'
+        ? '<div class="badge badge-success">✓ Semua 8 siswa Kelompok A-01 telah tercatat</div>'
         : miss.map(s => `
           <div class="list-row">
             <div style="display:flex;align-items:center;gap:10px">
               <div class="avatar">${s.initials}</div>
               <div><div style="font-weight:600;font-size:13px">${s.name}</div><div style="font-size:11.5px;color:var(--text-muted)">${s.cls}</div></div>
             </div>
-            <button class="btn btn-outline btn-sm" onclick="markManual(${s.id})">Hadir (Lupa Kartu)</button>
+            <button class="btn btn-outline btn-sm" onclick="markManual(${s.id})">Lupa Kartu</button>
           </div>`).join('');
 
-      // Scanner list
       const rows = scannerFilter === 'missing' ? miss : done;
       document.getElementById('scannerList').innerHTML = rows.length === 0
-        ? '<div style="font-size:12px;color:var(--text-muted);padding:10px 0">Tidak ada siswa pada daftar ini.</div>'
+        ? '<div style="font-size:12px;color:var(--text-muted);padding:10px 0">Tidak ada siswa pada filter ini.</div>'
         : rows.map(s => `
           <div class="list-row">
             <div style="display:flex;align-items:center;gap:9px">
@@ -613,11 +669,10 @@
 
     function setScannerFilter(f) {
       scannerFilter = f;
-      document.getElementById('filterMissingBtn').className = 'btn btn-sm ' + (f === 'missing' ? 'btn-primary' : 'btn-outline');
-      document.getElementById('filterDoneBtn').className = 'btn btn-sm ' + (f === 'done' ? 'btn-primary' : 'btn-outline');
+      document.getElementById('filterMissingBtn').classList.toggle('active', f === 'missing');
+      document.getElementById('filterDoneBtn').classList.toggle('active', f === 'done');
       renderAttendanceUI();
     }
-
     function simulateScan() {
       const target = students.find(s => s.status === null);
       const box = document.getElementById('cameraBox');
@@ -626,34 +681,23 @@
       void box.offsetWidth;
       if (!target) {
         box.classList.add('flash-warn');
-        toast.textContent = '⚠ Semua 8 siswa di Kelompok A-01 sudah tercatat.';
+        toast.textContent = '⚠ Semua 8 siswa Kelompok A-01 sudah tercatat.';
         return;
       }
-      target.status = 'PRESENT';
-      target.method = 'QR_SCAN';
-      target.time = '15:11';
+      target.status = 'PRESENT'; target.method = 'QR_SCAN'; target.time = '15:11';
       isSynced = false;
       box.classList.add('flash-ok');
       toast.textContent = `✓ Hadir — ${target.name} (${target.cls}) • Tersimpan lokal`;
       renderAttendanceUI();
     }
-
     function markManual(id) {
-      const target = students.find(s => s.id === id);
-      if (!target) return;
-      target.status = 'PRESENT';
-      target.method = 'MANUAL_FALLBACK';
-      target.time = '15:12';
-      isSynced = false;
-      renderAttendanceUI();
+      const t = students.find(s => s.id === id);
+      if (!t) return;
+      t.status = 'PRESENT'; t.method = 'MANUAL_FALLBACK'; t.time = '15:12';
+      isSynced = false; renderAttendanceUI();
     }
-
     function openSyncModal() { document.getElementById('syncModal').classList.add('open'); }
-    function confirmSyncDone() {
-      isSynced = true;
-      document.getElementById('syncModal').classList.remove('open');
-      renderAttendanceUI();
-    }
+    function confirmSyncDone() { isSynced = true; document.getElementById('syncModal').classList.remove('open'); renderAttendanceUI(); }
 
     const tabTemplates = {
       umum: `
@@ -668,28 +712,27 @@
         <div class="list-row"><div><strong>29 Des 2026 • Masuk Pagi</strong><div class="mono" style="font-size:11px;color:var(--text-muted)">07:08 • QR_SCAN • 85m VALID</div></div><span class="badge badge-success">Hadir</span></div>
         <div class="list-row"><div><strong>26 Des 2026 • Masuk Pagi</strong><div class="mono" style="font-size:11px;color:var(--text-muted)">07:22 • Terlambat +7m</div></div><span class="badge badge-warning">Terlambat</span></div>`,
       prestasi: `
-        <div class="readonly-banner"><span>🔒 Sebagian data disinkronkan dari <strong>Aplikasi Kesiswaan</strong> (Read-Only).</span></div>
-        <div class="list-row"><div><strong>Juara 2 Olimpiade Sains Tingkat Kabupaten</strong><div style="font-size:11.5px;color:var(--text-muted)">Akademik • Nov 2026 • Sumber: Aplikasi Kesiswaan</div></div><span class="badge badge-info">Kabupaten</span></div>
+        <div class="readonly-banner">🔒 Data prestasi disinkronkan dari <strong>Aplikasi Kesiswaan</strong> (Read-Only).</div>
+        <div class="list-row"><div><strong>Juara 2 Olimpiade Sains Kabupaten</strong><div style="font-size:11.5px;color:var(--text-muted)">Akademik • Nov 2026 • Sumber: App Kesiswaan</div></div><span class="badge badge-info">Kabupaten</span></div>
         <div class="list-row"><div><strong>Terbaik Kebersihan Kamar Asrama</strong><div style="font-size:11.5px;color:var(--text-muted)">Non-Akademik • Okt 2026 • Sumber: SIMPES Core</div></div><span class="badge badge-neutral">Sekolah</span></div>`,
       rapor: `
-        <div class="readonly-banner"><span>🔒 Nilai dikelola oleh <strong>Aplikasi Wakasek Kurikulum</strong> (Single Writer — ubah di aplikasi asal).</span></div>
+        <div class="readonly-banner">🔒 Nilai dikelola <strong>Aplikasi Wakasek Kurikulum</strong> (Single Writer — ubah di aplikasi asal).</div>
         <div class="list-row"><div><strong>Matematika</strong><div style="font-size:11.5px;color:var(--text-muted)">Sangat baik dalam pemecahan masalah aljabar</div></div><strong class="mono">89</strong></div>
         <div class="list-row"><div><strong>Bahasa Indonesia</strong><div style="font-size:11.5px;color:var(--text-muted)">Aktif berdiskusi &amp; menyusun teks eksposisi</div></div><strong class="mono">88</strong></div>
-        <div class="list-row"><div><strong>IPA Terpadu</strong><div style="font-size:11.5px;color:var(--text-muted)">Perlu penguatan pada praktikum fisika dasar</div></div><strong class="mono">85</strong></div>`,
+        <div class="list-row"><div><strong>IPA Terpadu</strong><div style="font-size:11.5px;color:var(--text-muted)">Perlu penguatan praktikum fisika dasar</div></div><strong class="mono">85</strong></div>`,
       catatan: `
-        <div class="readonly-banner"><span>🔒 Rekomendasi BK berasal dari <strong>MSGC Lokal</strong>. Data konseling rahasia tidak disimpan di cloud.</span></div>
-        <div class="list-row"><div><span class="badge badge-info" style="margin-bottom:4px">Rekomendasi BK • MSGC Lokal</span><div><strong>Arahan Pendampingan Belajar Malam</strong></div><div style="font-size:12px;color:var(--text-muted);margin-top:2px">Disarankan duduk berkelompok saat jam belajar asrama Shift 2 untuk menjaga fokus.</div></div></div>
+        <div class="readonly-banner">🔒 Rekomendasi BK berasal dari <strong>MSGC Lokal</strong>. Data konseling rahasia tetap di server lokal BK.</div>
+        <div class="list-row"><div><span class="badge badge-info" style="margin-bottom:4px">Rekomendasi BK • MSGC Lokal</span><div><strong>Arahan Pendampingan Belajar Malam</strong></div><div style="font-size:12px;color:var(--text-muted);margin-top:2px">Disarankan duduk berkelompok saat jam belajar asrama Shift 2.</div></div></div>
         <div class="list-row"><div><span class="badge badge-success" style="margin-bottom:4px">Pengasuhan • Wali Asuh Shift 1</span><div><strong>Perkembangan Kemandirian Baik</strong></div><div style="font-size:12px;color:var(--text-muted);margin-top:2px">Rutin membantu piket pagi tepat waktu tanpa diingatkan.</div></div></div>`
     };
-
     function switchTab(key, btn) {
-      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('#screen-profile .tab-pill').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
       document.getElementById('profileTabBody').innerHTML = tabTemplates[key];
     }
 
     renderAttendanceUI();
-    switchTab('umum', document.querySelector('.tab-btn'));
+    switchTab('umum', document.querySelector('#screen-profile .tab-pill'));
   </script>
 </body>
 </html>

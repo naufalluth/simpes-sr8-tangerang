@@ -3,14 +3,28 @@
 
 | Atribut | Detail |
 | :--- | :--- |
-| **Versi** | v1.0 (Tervalidasi via Design Interview) |
-| **Gaya Visual** | Modern Institutional Clean + Light/Dark Mode + Dynamic Accent Switcher |
+| **Versi** | v1.1 (Tervalidasi via Design Interview + Benchmark 5 Referensi Dribbble) |
+| **Gaya Visual** | Modern Institutional Clean + Matte Light/Dark Mode + Dynamic Accent Switcher |
 | **Basis Komponen** | `shadcn/ui` (Radix Primitives) + Tailwind CSS + Lucide Icons |
 | **Standar Aksesibilitas** | WCAG 2.2 Level AA (kontras ≥ 4.5:1 teks normal, target sentuh ≥ 44×44 px) |
 
 ---
 
-## 1. Riset Pengguna & Konteks Lingkungan Fisik (SR 8 Kabupaten Tangerang)
+## 1. Sintesis 5 Referensi Dribbble & Arah Adaptasi SIMPES SR 8
+
+Lima referensi Dribbble yang dipilih pengguna membentuk satu bahasa desain yang sangat kohesif antara **Desktop Analytics** dan **Mobile Student/Staff PWA**:
+
+| Referensi Dribbble | Elemen Kunci yang Diadopsi | Penerapan Konkret di SIMPES SR 8 |
+| :--- | :--- | :--- |
+| **1. Dashboard UI Design Service (Conceptzilla)** | Hairline border `1px` bersih (`#E5E7EB`), *proportional horizontal stacked bar*, dan tabel terfilter dengan *status pill*. | **Bar Proporsi Kehadiran** (`Hadir / Terlambat / Izin-Sakit / Alpha`) pada Dashboard Wakasek & Wali Kelas serta tabel rekap padat di Desktop. |
+| **2. Skymetrics — Shopify Intelligence (Zajno)** | Dual **Light (`#F6F7F9`/`#FFFFFF`) & Matte Dark (`#0A0B0C`/`#141619`)**, KPI card dengan *pastel delta pill* (`+4%`), dan *collapsible sidebar*. | Sistem tema **Light/Dark** resmi (nyaman untuk outdoor pagi & Shift 3 malam), kartu KPI dengan tren mingguan, dan *date-range selector*. |
+| **3. Task Management — Lisso (HALO LAB)** | Kartu ber-radius ramah (`16–20px`), *pill toggles*, *overlapping avatar stack*, dan *Quick Actions* yang ringan dipindai. | *Avatar stack* 3 Wali Asuh pada Kelompok Asuh, *Quick Actions* Shift aktif, dan hierarki kartu tugas/tindak lanjut catatan perkembangan. |
+| **4. LMS Profile Page — Growly (Phenomenon)** | **Gradient Hero Profile Card** dengan *circular progress ring* di sekeliling avatar, 3 footer KPI, dan kartu *Achievements* ber-progress bar. | **Header Profil Siswa 360°** (ring progres persentase kehadiran di sekitar avatar/inisial siswa + 3 KPI: `% Hadir`, `Prestasi`, `Rata-rata Rapor`). |
+| **5. Student Portal Mobile App (Ronas IT)** | **Floating Dark Capsule Bottom Dock (`#111214`)**, *5-day horizontal date strip*, *status filter pills*, dan kartu jadwal aktif yang menonjol. | Navigasi bawah **Mobile PWA** untuk 60 Wali Asuh & 18 Guru, pemilih tanggal 5-hari untuk riwayat/shift, dan kartu sesi aktif (`Shift 2 • Sekarang`). |
+
+---
+
+## 2. Riset Pengguna & Konteks Lingkungan Fisik (SR 8 Kabupaten Tangerang)
 
 Berbeda dari aplikasi SaaS perkantoran biasa, SIMPES SR 8 beroperasi di **dua lingkungan fisik yang kontras** setiap hari:
 
@@ -27,12 +41,12 @@ Berbeda dari aplikasi SaaS perkantoran biasa, SIMPES SR 8 beroperasi di **dua li
 ## 2. Arsitektur Informasi & Pola Navigasi (*Adaptive Dual-Layout*)
 
 ### 2.1 Mobile PWA (Wali Asuh & Guru — Operasi Satu Tangan)
-Menggunakan **Bottom Navigation Bar** tetap (tinggi `64px` + *safe-area-inset-bottom*) dengan **4 tab + 1 tombol tengah menonjol (FAB)**:
-1. **Beranda** — KPI harian *scope* sendiri, banner sesi belum sync, daftar `Belum Absen`.
-2. **Siswa** — Pencarian cepat (nama / `student_unique_id`) terbatas *scope* → buka Profil 360°.
-3. **[TOMBOL TENGAH BESAR] Scan QR** — Langsung membuka/melanjutkan sesi absensi aktif.
-4. **Riwayat** — Daftar sesi absensi (status `Draf Lokal`, `Tersinkron`, `Menunggu Persetujuan`, `Void`).
-5. **Profil / Tema** — Info akun, jadwal shift aktif, *Theme Switcher* (Light/Dark + Accent), dan tombol Logout (*auto-wipe* IndexedDB).
+Menggunakan **Floating Dark Capsule Bottom Dock** (`#111214`, *pill radius* `999px`, melayang `12px` di atas *safe-area-inset-bottom*, terinspirasi Ronas IT Student Portal) dengan **4 ikon utama + tombol tengah menonjol `Scan QR`**:
+1. **Beranda** — *5-day horizontal date strip*, kartu sesi shift aktif, bar proporsi kehadiran, banner sesi belum sync, daftar `Belum Absen`.
+2. **Siswa** — Pencarian cepat terbatas *scope* → buka Profil 360°.
+3. **[TOMBOL TENGAH MENONJOL] Scan QR** — Langsung membuka/melanjutkan sesi absensi aktif.
+4. **Sync / Riwayat** — Daftar sesi absensi & status sinkronisasi.
+5. **Tema / Profil** — Pengalih cepat Light/Dark + Accent dan Logout (*auto-wipe* IndexedDB).
 
 ### 2.2 Desktop Web (Admin & Wakasek — Produktivitas Tinggi)
 Menggunakan **Collapsible Left Sidebar** (`240px` expanded / `68px` collapsed) + **Top Utility Bar** (pencarian global `Ctrl+K`, indikator Tahun Ajaran aktif `2026/2027 Ganjil`, serta *Theme & Accent Switcher*):
@@ -75,15 +89,15 @@ Menggunakan **Collapsible Left Sidebar** (`240px` expanded / `68px` collapsed) +
 
 Menggunakan CSS Variables (kompatibel penuh dengan **Tailwind CSS v4** & **shadcn/ui**) sehingga perubahan **Theme (Light/Dark)** dan **Accent Color** berlangsung instan tanpa *reload* dan tersimpan per perangkat.
 
-### 4.1 Surface & Text Tokens
+### 4.1 Surface & Text Tokens (Selaras Skymetrics Matte Dark & Conceptzilla Light)
 | Token | Light Mode (Siang / Outdoor) | Dark Mode (Shift 3 / Malam) | Fungsi |
 | :--- | :--- | :--- | :--- |
-| `--bg-canvas` | `#F8FAFC` (Slate 50) | `#0B1120` (Deep Navy Slate) | Latar belakang utama halaman |
-| `--bg-surface` | `#FFFFFF` | `#111827` (Gray 900) | Kartu, Bottom Sheet, Sidebar |
-| `--bg-subtle` | `#F1F5F9` (Slate 100) | `#1E293B` (Slate 800) | Baris tabel hover, badge netral |
-| `--border-default` | `#E2E8F0` (Slate 200) | `#1F2937` (Gray 800) | Garis batas kartu & tabel |
-| `--text-primary` | `#0F172A` (Slate 900) | `#F8FAFC` (Slate 50) | Judul, nama siswa, angka utama (kontras > 12:1) |
-| `--text-muted` | `#475569` (Slate 600) | `#94A3B8` (Slate 400) | Label sekunder, metadata waktu (kontras > 4.5:1) |
+| `--bg-canvas` | `#F6F7F9` (Cool Off-White) | `#0A0B0C` (Matte Near-Black) | Latar belakang utama halaman |
+| `--bg-surface` | `#FFFFFF` | `#141619` (Matte Charcoal) | Kartu, Bottom Sheet, Sidebar |
+| `--bg-subtle` | `#ECEEF2` (Soft Cool Gray) | `#1E2126` (Elevated Charcoal) | Baris tabel hover, badge netral |
+| `--border-default` | `#E5E7EB` (1px Hairline) | `#27272A` (1px Subtle Zinc) | Garis batas kartu & tabel |
+| `--text-primary` | `#111827` (Charcoal 900) | `#F8FAFC` (Off-White) | Judul, nama siswa, angka utama (kontras > 12:1) |
+| `--text-muted` | `#64748B` (Slate 500) | `#94A3B8` (Slate 400) | Label sekunder, metadata waktu (kontras > 4.5:1) |
 
 ### 4.2 Dynamic Accent Presets (Dapat Dipilih Pengguna)
 | Preset | Primary (Light) | Primary (Dark) | Karakter |
