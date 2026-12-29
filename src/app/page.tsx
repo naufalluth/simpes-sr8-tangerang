@@ -12,6 +12,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import { LogoutButton } from "@/components/auth/logout-button";
 import { type AccentPreset, useAppTheme } from "@/components/providers/app-providers";
 
 const ACCENT_OPTIONS: Array<{ id: AccentPreset; label: string; hex: string }> = [
@@ -104,6 +105,7 @@ export default function HomePage() {
               {theme === "light" ? <Moon className="w-3.5 h-3.5" /> : <Sun className="w-3.5 h-3.5" />}
               <span className="hidden sm:inline">{theme === "light" ? "Dark (Shift 3)" : "Light"}</span>
             </button>
+            <LogoutButton />
           </div>
         </header>
 
