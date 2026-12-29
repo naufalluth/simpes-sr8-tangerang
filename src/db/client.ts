@@ -8,19 +8,21 @@ export const getDatabaseUrl = (): string => {
   return process.env.DATABASE_URL?.trim() || "file:./data/simpes.db";
 };
 
-const ensureLocalSqliteDirectory = (url: string) => {
-  if (!url.startsWith("file:")) return;
-  const filePath = url.slice("file:".length);
-  if (!filePath || filePath === ":memory:") return;
-  const dir = path.dirname(path.resolve(/*turbopackIgnore: true*/ process.cwd(), filePath));
+const resolveSqliteClientUrl = (rawUrl: string): string => {
+  if (!rawUrl.startsWith("file:")) return rawUrl;
+  const filePath = rawUrl.slice("file:".length);
+  if (!filePath || filePath === ":memory:") return rawUrl;
+
+  const absPath = path.resolve(/*turbopackIgnore: true*/ process.cwd(), filePath);
+  const dir = path.dirname(absPath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
+  return `file:${absPath}`;
 };
 
 const createDbClient = () => {
-  const url = getDatabaseUrl();
-  ensureLocalSqliteDirectory(url);
+  const url = resolveSqliteClientUrl(getDatabaseUrl());
 
   const client = createClient({
     url,

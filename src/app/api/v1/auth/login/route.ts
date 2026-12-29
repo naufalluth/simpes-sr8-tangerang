@@ -49,8 +49,25 @@ export const POST = async (request: Request) => {
     .where(eq(users.email, normalizedEmail))
     .limit(1);
 
+  if (!userRow) {
+    const [anyUser] = await db.select({ id: users.id }).from(users).limit(1);
+    if (!anyUser) {
+      return NextResponse.json(
+        {
+          error:
+            "Database belum berisi akun. Jalankan 'npm run db:push && npm run db:seed' lalu restart server.",
+        },
+        { status: 503 },
+      );
+    }
+    staffLoginRateLimiter.recordFailure(rateKey);
+    return NextResponse.json(
+      { error: "Email atau kata sandi tidak valid, atau akun belum aktif." },
+      { status: 401 },
+    );
+  }
+
   if (
-    !userRow ||
     !userRow.isActive ||
     !verifyPassword(parsed.data.password, userRow.passwordHash)
   ) {
