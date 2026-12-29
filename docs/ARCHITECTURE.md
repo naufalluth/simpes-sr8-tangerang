@@ -16,10 +16,11 @@ Keputusan untuk **tidak menembak API setiap kali scan**, melainkan menyimpan has
 
 ### Mekanisme Pengaman yang Wajib Diterapkan
 1. **Sinkronisasi Roster Minimal (*Data Minimization* & *Auto-Wipe*)**: Saat petugas login/buka sesi, aplikasi mengunduh hanya kolom minimal sesuai *scope*-nya (`student_id`, `qr_token`, `short_name`, `class_name`, `care_group_id`) ke **IndexedDB** (~20–30 KB untuk 200 siswa). **Dilarang** menyimpan foto siswa, NIK, alamat, kontak keluarga, atau catatan BK di IndexedDB HP pribadi. Saat logout atau respons `401 Unauthorized`, seluruh IndexedDB dihapus otomatis (*auto-wipe*).
-2. **QR Token Acak (*Opaque Token*)**: QR Code menyimpan `qr_token` (128-bit random / UUIDv4), terpisah dari `student_unique_id` (`SR8-2026-0001`), sehingga tidak bisa ditebak atau dipalsukan.
-3. **Persistensi Draf & *Manual Fallback***: Setiap scan maupun input manual lupa kartu (`method = MANUAL_FALLBACK`) ditulis langsung ke IndexedDB disertai banner pengingat *End-of-Shift Sync*.
-4. **Idempotency Key & *Partial Success Handling***: Setiap entri membawa `client_scan_id` (UUID). Saat *batch sync*, server melakukan *upsert idempotent* per item dan mengembalikan laporan **Partial Success** (`synced_count`, `skipped_duplicates`, `rejected_items`) sehingga 1 kartu yang sudah di-revoke atau siswa mutasi tidak menggagalkan 24 entri valid lainnya.
-5. **Koreksi Jam Perangkat (*Clock Skew*)**: Kirim `scanned_at` dan `client_submitted_at`; server menghitung offset terhadap `NOW()` untuk mengoreksi selisih jam HP petugas.
+2. **Service Worker `NetworkOnly` untuk `/api/*`**: Serwist (PWA Service Worker) **hanya** boleh men-cache aset statis UI (JS, CSS, font, ikon) dan wajib diset `NetworkOnly` untuk seluruh rute `/api/*` agar *Browser Cache Storage* tidak pernah menyimpan salinan data siswa secara diam-diam.
+3. **QR Token Acak (*Opaque Token*)**: QR Code menyimpan `qr_token` (128-bit random / UUIDv4), terpisah dari `student_unique_id` (`SR8-2026-0001`), sehingga tidak bisa ditebak atau dipalsukan.
+4. **Persistensi Draf & *Manual Fallback***: Setiap scan maupun input manual lupa kartu (`method = MANUAL_FALLBACK`) ditulis langsung ke IndexedDB disertai banner pengingat *End-of-Shift Sync*.
+5. **Idempotency Key & *Partial Success Handling***: Setiap entri membawa `client_scan_id` (UUID). Saat *batch sync*, server melakukan *upsert idempotent* per item dan mengembalikan laporan **Partial Success** (`synced_count`, `skipped_duplicates`, `rejected_items`) sehingga 1 kartu yang sudah di-revoke atau siswa mutasi tidak menggagalkan 24 entri valid lainnya.
+6. **Koreksi Jam Perangkat (*Clock Skew*) & *Sync Window Policy***: Kirim `scanned_at` dan `client_submitted_at`; server mengoreksi selisih jam HP terhadap `NOW()`. Untuk mencegah *backdating*, sesi offline hanya berstatus `SYNCED` otomatis bila dikirim dalam **≤ 24 jam** dari `session_date`; lewat dari 24 jam otomatis berstatus `PENDING_ADMIN_APPROVAL`.
 
 ```mermaid
 sequenceDiagram
@@ -76,6 +77,7 @@ sequenceDiagram
 | **ORM** | **Drizzle ORM** | Jauh lebih ringan dibanding Prisma (ukuran bundle kecil, *cold start* serverless sangat cepat, query SQL *batch insert* sangat efisien). |
 | **Auth, Storage & Rate Limit** | **Supabase Auth + Supabase Storage + Upstash Redis (Free Tier)** | Auth + DB + Private Storage (*signed URL*) dalam satu platform; Upstash Redis (sliding window) melindungi endpoint `/api/v1` dari lonjakan/bug loop aplikasi satelit. |
 | **Cetak Kartu Massal** | **Client-Side Vector Print (`@page` CSS + QR SVG)** | Render 200 kartu QR dilakukan langsung di browser Admin (beban server = 0, bebas timeout 10 detik Vercel Free Tier). |
+| **Library Pendukung (*Library-First*)** | **`geolib`, `@asteasolutions/zod-to-openapi`, `p-retry`** | Menghindari kode *custom* rawan bug untuk kalkulasi radius geofence, generasi spesifikasi OpenAPI `/api/v1` otomatis dari Zod, dan *retry backoff* sinkronisasi PWA. |
 
 > **Catatan Alternatif Ultra-Hemat (Edge-First)**: Jika suatu saat ingin meminimalkan *cold start* ke nol dan mendapatkan penyimpanan berkas 10 GB gratis (*zero egress*), kombinasi **Cloudflare Pages + Workers + D1 (SQLite) + R2** juga sangat efisien. Namun **Next.js + Vercel + Supabase/Neon + Drizzle** lebih cepat dikembangkan, memiliki ekosistem dokumentasi terbesar, dan jauh lebih dari cukup untuk skala SR 8 Kabupaten Tangerang.
 
@@ -165,10 +167,54 @@ Arsitektur **Next.js (App Router Route Handlers) + Drizzle ORM + Supabase** teta
 
 ---
 
-## 7. Security Hardening Checklist (Wajib Sebelum Produksi)
+## 7. Clean Architecture, *Bounded Contexts* & Struktur Folder Codebase
 
-1. **Centralized Authorization Guard (`requireScope()`)**: Karena Drizzle mengakses PostgreSQL langsung (bypassing Supabase RLS), seluruh Route Handler wajib membungkus akses data siswa lewat fungsi otorisasi terpusat.
-2. **Automated IDOR Test Suite di CI**: Uji otomatis yang memverifikasi bahwa Wali Kelas `VII-A`, Wali Asuh `A-01`, Guru Mapel, dan API Key `app-kurikulum` selalu menerima `403 Forbidden` saat mencoba mengakses siswa di luar *scope* atau catatan `Rahasia BK`.
-3. **IndexedDB Data Minimization & Auto-Wipe**: Verifikasi tidak ada PII keluarga, foto siswa, atau catatan BK yang pernah ditulis ke IndexedDB/LocalStorage, dan cache bersih saat logout/`401`.
-4. **Opaque QR Token**: Pastikan QR tidak pernah berisi `student_unique_id` berurutan, melainkan `qr_token` acak 128-bit.
-5. **Proteksi Konten BK dari Admin UI**: Super Admin hanya melihat metadata audit, bukan isi teks konseling `Rahasia BK`; tambahkan enkripsi kolom konten BK (*application-level encryption*) pada Fase 2.
+Untuk menjaga *Separation of Concerns*, mencegah kebocoran query database ke controller/UI, dan menghindari folder generik (`utils`/`helpers`/`common`), codebase Next.js dikelompokkan berdasarkan **5 Bounded Contexts** dengan 3 lapisan tegas (`domain` → `application` → `infrastructure`):
+
+```text
+src/
+├── app/
+│   ├── (dashboard)/                 # UI Web Desktop & Mobile PWA (thin client/server components)
+│   └── api/v1/                      # Thin Route Handlers (validasi Zod → panggil Use Case → HTTP response)
+├── modules/
+│   ├── identity-access/             # Bounded Context 1: RBAC, Data Scoping, 3 Shift & API Key Auth
+│   │   ├── domain/                  # ScopeAuthorizer, ShiftSubstitutionPolicy, RolePermissionMatrix
+│   │   ├── application/             # AssignScopeUseCase, CreateShiftSubstitutionUseCase
+│   │   └── infrastructure/          # DrizzleIdentityRepository, SupabaseAuthAdapter
+│   ├── student-registry/            # Bounded Context 2: Master Siswa, Enrollment & QR Cards
+│   │   ├── domain/                  # StudentUniqueIdGenerator, QrTokenPolicy
+│   │   ├── application/             # EnrollStudentUseCase, RevokeQrCardUseCase, ProjectRosterUseCase
+│   │   └── infrastructure/          # DrizzleStudentRepository
+│   ├── attendance/                  # Bounded Context 3: Offline Batch Sync, Geofencing & Rekap
+│   │   ├── domain/                  # GeofenceValidator (geolib), ClockSkewAdjuster, SyncWindowPolicy
+│   │   ├── application/             # SyncAttendanceSessionUseCase, VoidAttendanceSessionUseCase
+│   │   └── infrastructure/          # DrizzleAttendanceRepository, DexieOfflineStore (client)
+│   ├── student-profile/             # Bounded Context 4: Profil 360° (Prestasi, Rapor, Catatan)
+│   │   ├── domain/                  # SingleWriterPolicy, DevelopmentNoteVisibilityPolicy
+│   │   ├── application/             # RecordAchievementUseCase, GetStudentProfile360UseCase
+│   │   └── infrastructure/          # DrizzleProfileRepository, SupabaseSignedMediaAdapter
+│   └── integration-gateway/         # Bounded Context 5: API Satelit (MSGC, Kurikulum, Kesiswaan)
+│       ├── domain/                  # ApiKeyScopePolicy, BatchPayloadLimitPolicy
+│       ├── application/             # ImportExternalBatchUseCase, IssueApiKeyUseCase
+│       └── infrastructure/          # UpstashRateLimitAdapter, DrizzleAuditLogRepository
+└── db/
+    ├── schema/                      # Skema Drizzle ORM (1 file per bounded context, merujuk docs/ERD.md)
+    └── migrations/                  # Migrasi SQL PostgreSQL
+```
+
+**Aturan Ketat Kode**:
+- `domain/` tidak boleh mengimpor `next/*`, `drizzle-orm`, atau `@supabase/*` (100% murni TypeScript agar mudah diuji unit test).
+- `app/api/v1/` tidak boleh menulis query Drizzle secara langsung; wajib memanggil Use Case + `ScopeAuthorizer`.
+- Gunakan *early return*, fungsi terfokus (< 50 baris), dan file modular (< 200 baris).
+
+---
+
+## 8. Security Hardening Checklist (Wajib Sebelum Produksi)
+
+1. **Centralized Authorization Guard (`ScopeAuthorizer`)**: Karena Drizzle mengakses PostgreSQL langsung (bypassing Supabase RLS), seluruh Use Case & Route Handler wajib melewati `ScopeAuthorizer`.
+2. **Automated IDOR Test Suite di CI**: Uji otomatis yang memverifikasi bahwa Wali Kelas `VII-A`, Wali Asuh `A-01`, Guru Mapel, dan API Key `app-kurikulum` selalu menerima `403 Forbidden` saat mencoba mengakses siswa di luar *scope*.
+3. **IndexedDB Data Minimization + Auto-Wipe + Service Worker `NetworkOnly`**: Nol PII keluarga/foto/BK di IndexedDB, otomatis terhapus saat logout/`401`, dan Service Worker dilarang men-cache `/api/*`.
+4. **Opaque QR Token**: QR menggunakan `qr_token` acak 128-bit terpisah dari `student_unique_id`.
+5. **Privacy by Architecture (Data Rahasia BK di MSGC Lokal)**: SIMPES Core **tidak menyimpan catatan konseling `Rahasia BK`** di cloud; hanya menerima `BK_RECOMMENDATION` non-rahasia dari MSGC lokal secara *outbound HTTPS*.
+6. **Sync Window Policy (Anti *Backdating*)**: Sesi offline > 24 jam otomatis masuk antrean `PENDING_ADMIN_APPROVAL`.
+7. **API Key Hygiene (MSGC & Satelit)**: Hash SHA-256, prefix teridentifikasi (`simpes_live_...`), masa berlaku/rotasi berkala (90–180 hari), rate limit 60 req/menit, dan Audit Log IP + User-Agent.
