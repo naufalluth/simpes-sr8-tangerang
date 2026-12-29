@@ -11,6 +11,7 @@ import {
   Sun,
   Users,
 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { LogoutButton } from "@/components/auth/logout-button";
 import { type AccentPreset, useAppTheme } from "@/components/providers/app-providers";
@@ -49,13 +50,12 @@ export default function HomePage() {
           >
             <Home className="w-4 h-4" /> Dashboard
           </button>
-          <button
-            type="button"
-            onClick={() => toast.info("Modul Scanner QR PWA siap dihubungkan di Fase 1A")}
+          <Link
+            href="/scan"
             className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-[0.97] transition-transform"
           >
             <QrCode className="w-4 h-4" /> Scan Absensi QR
-          </button>
+          </Link>
           <button
             type="button"
             onClick={() => toast.info("Direktori 200 Siswa & Profil 360° siap dihubungkan")}
@@ -152,10 +152,16 @@ export default function HomePage() {
               <code className="font-mono-tabular">POST /api/v1/attendance/sessions/sync</code>.
             </p>
             <div className="flex flex-wrap gap-2">
+              <Link
+                href="/scan"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
+              >
+                <QrCode className="w-4 h-4" /> Buka Scanner QR (Offline PWA)
+              </Link>
               <button
                 type="button"
                 onClick={() => toast.success("Sonner toast aktif — Emil Kowalski motion ready!")}
-                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
               >
                 <CloudUpload className="w-4 h-4" /> Uji Notifikasi Sonner
               </button>
@@ -182,14 +188,13 @@ export default function HomePage() {
           >
             <Users className="w-4 h-4" />
           </button>
-          <button
-            type="button"
-            onClick={() => toast.success("Scanner QR PWA siap dijalankan")}
+          <Link
+            href="/scan"
             className="h-11 px-4 rounded-full text-xs font-bold text-[var(--accent-fg)] inline-flex items-center gap-1.5 cursor-pointer active:scale-95"
             style={{ background: "linear-gradient(135deg, var(--accent), var(--accent-2))" }}
           >
             <QrCode className="w-4 h-4" /> Scan QR
-          </button>
+          </Link>
           <button
             type="button"
             aria-label="Ganti Tema"

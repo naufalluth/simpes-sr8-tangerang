@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { syncAttendanceSessionToDb } from "@/modules/attendance/application/sync-attendance-session";
 import {
-  adjustScannedTimestamp,
   computeClockSkewSeconds,
   evaluateSyncWindow,
 } from "@/modules/attendance/domain/clock-skew-adjuster";
-import { buildDedupScopeKey } from "@/modules/attendance/domain/dedup-scope-key";
 import { validateGeofence } from "@/modules/attendance/domain/geofence-validator";
+import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
+import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
 import { MAX_INTEGRATION_BATCH_SIZE } from "@/modules/integration-gateway/domain/api-key-policy";
 
 const scanEntrySchema = z.object({
@@ -52,59 +53,50 @@ export const POST = async (request: Request) => {
   }
 
   const payload = parsed.data;
-  const serverNow = new Date();
-  const clockSkewSeconds = computeClockSkewSeconds(
-    serverNow,
-    new Date(payload.clientSubmittedAtIso),
-  );
-  const syncStatus = evaluateSyncWindow(payload.sessionDate, serverNow, 24);
 
-  // Placeholder school coordinates until DB school_settings repository is wired in next sprint
-  const geofence = validateGeofence(
-    {
-      schoolLat: -6.1783,
-      schoolLng: 106.5303,
-      radiusMeters: 200,
-      policy: "SOFT_FLAG",
-    },
-    payload.gps ?? null,
-  );
-
-  if (!geofence.allowed) {
-    return NextResponse.json(
-      {
-        error: "OUT_OF_GEOFENCE_RADIUS",
-        distanceMeters: geofence.distanceMeters,
-        locationStatus: geofence.locationStatus,
-      },
-      { status: 403 },
+  // Local demo mode when DB/Supabase env vars are not yet configured
+  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+    const serverNow = new Date();
+    const clockSkewSeconds = computeClockSkewSeconds(
+      serverNow,
+      new Date(payload.clientSubmittedAtIso),
     );
+    const syncStatus = evaluateSyncWindow(payload.sessionDate, serverNow, 24);
+    const geofence = validateGeofence(
+      { schoolLat: -6.1783, schoolLng: 106.5303, radiusMeters: 200, policy: "SOFT_FLAG" },
+      payload.gps ?? null,
+    );
+    return NextResponse.json({
+      clientSessionId: payload.clientSessionId,
+      syncStatus,
+      clockSkewSeconds,
+      locationStatus: geofence.locationStatus,
+      distanceMeters: geofence.distanceMeters,
+      syncedCount: payload.entries.length,
+      skippedDuplicates: 0,
+      rejectedItems: [],
+    });
   }
 
-  const dedupScopeKey = buildDedupScopeKey({
-    sessionType: payload.sessionType,
-    shiftCode: payload.shiftCode,
-    subjectId: payload.subjectId,
-    sessionSlot: payload.sessionSlot,
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
+  }
+
+  const authContext = await loadUserAuthorizationContext(user.id);
+  if (!authContext || !authContext.isActive) {
+    return NextResponse.json({ error: "ACCOUNT_INACTIVE" }, { status: 401 });
+  }
+
+  const result = await syncAttendanceSessionToDb({
+    conductorUserId: user.id,
+    ...payload,
   });
 
-  const normalizedEntries = payload.entries.map((entry) => ({
-    ...entry,
-    dedupScopeKey,
-    adjustedScannedAtIso: adjustScannedTimestamp(
-      new Date(entry.scannedAtIso),
-      clockSkewSeconds,
-    ).toISOString(),
-  }));
-
-  return NextResponse.json({
-    clientSessionId: payload.clientSessionId,
-    syncStatus,
-    clockSkewSeconds,
-    locationStatus: geofence.locationStatus,
-    distanceMeters: geofence.distanceMeters,
-    syncedCount: normalizedEntries.length,
-    skippedDuplicates: 0,
-    rejectedItems: [],
-  });
+  return NextResponse.json(result.body, { status: result.status });
 };
