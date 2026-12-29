@@ -26,11 +26,12 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
   - **Given** Admin membuka menu Manajemen Pengguna, **When** Admin membuat akun baru dan memilih peran `Guru Mapel` dan `Wali Kelas`, **Then** akun tersimpan dengan kedua peran tersebut dan langsung mewarisi izin gabungannya.
   - **Given** seorang staf berhenti bertugas, **When** Admin menonaktifkan akunnya, **Then** sesi aktif pengguna tersebut dihentikan dan akun tidak lagi bisa login, namun riwayat input/catatan sebelumnya tetap tersimpan atas namanya.
 
-### US-003 — Pengaturan Penugasan Otoritas Data (*Data Scoping*)
+### US-003 — Pengaturan Penugasan Otoritas Data (*Data Scoping* & Shift Wali Asuh)
 - **Prioritas**: Must Have (P0)
-- **User Story**: Sebagai **Admin**, saya ingin menetapkan lingkup otoritas data untuk setiap akun (Wali Asuh ↔ Kelompok Asuh/Siswa, Wali Kelas ↔ Kelas, Guru Mapel ↔ Kelas & Mapel, Guru BK ↔ Kelas/Tingkat Binaan), agar setiap staf hanya dapat melihat data siswa yang berada di bawah tanggung jawabnya.
+- **User Story**: Sebagai **Admin**, saya ingin menetapkan lingkup otoritas data untuk setiap akun (termasuk penugasan **Wali Asuh ↔ Kelompok Asuh 8 siswa + Shift 1/2/3**, Wali Kelas ↔ Kelas, Guru Mapel ↔ Kelas & Mapel, Guru BK ↔ Kelas/Tingkat Binaan), agar setiap staf hanya dapat melihat data siswa yang berada di bawah tanggung jawabnya.
 - **Acceptance Criteria**:
   - **Given** Admin menugaskan Ibu A sebagai Wali Kelas `VII-A` pada Tahun Ajaran aktif, **When** Ibu A membuka daftar siswa, **Then** sistem hanya menampilkan siswa yang terdaftar di kelas `VII-A`.
+  - **Given** Admin menugaskan 3 Wali Asuh berbeda untuk Kelompok Asuh `A-01` (masing-masing untuk Shift 1, Shift 2, dan Shift 3), **When** Wali Asuh Shift 2 login, **Then** ia hanya dapat mengakses data 8 siswa di Kelompok Asuh `A-01` dan membuat sesi absensi pada shift yang menjadi tugasnya.
   - **Given** Ibu A mencoba membuka URL profil siswa kelas `VII-B` secara langsung, **When** permintaan dikirim ke server, **Then** server mengembalikan status `403 Forbidden` dan tidak menampilkan data siswa tersebut.
 
 ### US-004 — Konfigurasi Matriks Izin Dinamis (*Role & Permission Matrix*)
@@ -89,11 +90,26 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 
 ## Epic 3: Sistem Absensi Berbasis Barcode
 
-### US-012 — Pemindaian Barcode untuk Absensi Harian / Sesi
+### US-012 — Pemindaian QR Code Lokal via Kamera HP (Tanpa Hit API per Scan)
 - **Prioritas**: Must Have (P0)
-- **User Story**: Sebagai **Petugas Absensi (Admin, Wali Asuh, Wali Kelas, atau Guru Mapel)**, saya ingin memindai barcode siswa menggunakan scanner USB/Bluetooth maupun kamera HP, agar kehadiran siswa tercatat secara instan di platform.
+- **User Story**: Sebagai **Petugas Absensi (Admin, Wali Asuh, Wali Kelas, atau Guru Mapel)**, saya ingin memindai QR Code siswa menggunakan kamera HP secara lokal di perangkat (PWA) dan menyimpannya sementara dalam draf sesi, agar proses absensi tetap super cepat, hemat kuota/API server, dan tetap berjalan meski sinyal internet lemah.
 - **Acceptance Criteria**:
-  - **Given** petugas membuka sesi absensi aktif (misal `Absensi Masuk Pagi`), **When** barcode siswa dipindai, **Then** dalam waktu < 1 detik sistem menyimpan waktu scan, menampilkan foto & nama siswa beserta badge status (`Hadir` atau `Terlambat`), dan membunyikan audio konfirmasi.
+  - **Given** petugas telah membuka sesi absensi dan *cache* daftar siswa dalam otoritasnya tersimpan di IndexedDB, **When** QR Code siswa dipindai via kamera HP, **Then** sistem memvalidasi ID siswa secara lokal dalam < 100 ms, menampilkan nama & status (`Hadir`/`Terlambat`), membunyikan audio konfirmasi, dan menyimpan entri ke draf sesi lokal **tanpa** mengirim HTTP request ke server.
+  - **Given** browser HP tertutup atau di-refresh sebelum sesi disinkronkan, **When** petugas membuka kembali aplikasi, **Then** seluruh hasil scan sementara tetap utuh di IndexedDB dengan banner pengingat `Sesi belum disinkronkan`.
+
+### US-012B — Sinkronisasi Massal Sesi Absensi (*Session Batch Sync*)
+- **Prioritas**: Must Have (P0)
+- **User Story**: Sebagai **Petugas Absensi**, saya ingin mengirimkan seluruh rekaman absensi yang terkumpul dalam satu sesi sekaligus ke server saat sesi selesai, agar beban server serverless tetap ringan dan seluruh data tersimpan secara atomik tanpa duplikasi.
+- **Acceptance Criteria**:
+  - **Given** petugas telah memindai 25 siswa pada satu sesi dan menekan tombol `Selesaikan & Sinkronkan Sesi`, **When** perangkat terhubung ke internet, **Then** aplikasi mengirim **1 permintaan API batch** berisi metadata sesi dan seluruh 25 entri (masing-masing dengan `client_scan_id` unik dan `scanned_at`), lalu menandai sesi lokal sebagai `Tersinkronisasi`.
+  - **Given** koneksi terputus di tengah pengiriman atau tombol sinkronisasi ditekan dua kali, **When** permintaan dikirim ulang dengan `client_scan_id` yang sama, **Then** server melakukan *idempotent upsert* sehingga tidak terjadi baris absensi ganda.
+
+### US-012C — Validasi Lokasi (*Geofencing* Radius 100–300 Meter)
+- **Prioritas**: Must Have (P0)
+- **User Story**: Sebagai **Admin / Wakasek Kesiswaan**, saya ingin membatasi dan memvalidasi sesi absensi agar hanya sah dilakukan dalam radius 100–300 meter dari titik koordinat SR 8 Kabupaten Tangerang, agar absensi benar-benar dilakukan di lingkungan sekolah.
+- **Acceptance Criteria**:
+  - **Given** Admin mengatur titik pusat koordinat sekolah dan radius geofence (misal `200 meter`), **When** petugas membuka/menyinkronkan sesi dari dalam radius sekolah, **Then** sesi tercatat dengan status lokasi `VALID`.
+  - **Given** petugas mencoba menyinkronkan sesi dari luar radius geofence (di luar toleransi akurasi GPS), **When** kebijakan Admin diatur ke `Strict`, **Then** sistem menolak pengiriman; atau bila diatur ke `Soft Flag`, **Then** data tetap masuk dengan penanda `OUT_OF_RANGE_FLAGGED` agar dapat ditinjau oleh Admin/Wakasek.
 
 ### US-013 — Deteksi Keterlambatan & Pencegahan *Double Scan*
 - **Prioritas**: Must Have (P0)
@@ -241,10 +257,21 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 
 ---
 
+## Epic 7: Portal Orang Tua / Wali Murid (Fase 3)
+
+### US-034 — Akses Terbatas Orang Tua Melihat Rekap Profil Anaknya
+- **Prioritas**: Could Have (P2 — Fase 3)
+- **User Story**: Sebagai **Orang Tua / Wali Murid**, saya ingin login ke portal khusus untuk melihat rekap profil anak saya sendiri (Profil Umum, Rekap Absensi, Prestasi, Nilai Rapor, dan catatan perkembangan non-rahasia), agar saya dapat memantau perkembangan anak saya di SR 8 Kabupaten Tangerang secara transparan.
+- **Acceptance Criteria**:
+  - **Given** Orang Tua login menggunakan akun yang telah ditautkan oleh Admin ke 1 (atau lebih) anak kandung/asuh resminya, **When** membuka portal, **Then** ia hanya dapat melihat data *read-only* milik anaknya sendiri dan tidak bisa mengakses data siswa lain.
+  - **Given** terdapat catatan konseling berlevel `Rahasia BK` atau `Internal Otoritas Siswa` pada profil anaknya, **When** Orang Tua membuka tab perkembangan, **Then** catatan internal/rahasia tersebut tidak ditampilkan.
+
+---
+
 ## Ringkasan Pemetaan Backlog per Fase Rilis
 
 | Fase Rilis | Daftar User Stories | Fokus Utama |
 | :--- | :--- | :--- |
-| **Fase 1 — MVP** | `US-001`, `US-002`, `US-003`, `US-005`, `US-006`, `US-007`, `US-008`, `US-009`, `US-011`, `US-012`, `US-013`, `US-014`, `US-015`, `US-016`, `US-017`, `US-018`, `US-019`, `US-028`, `US-033` | Fondasi RBAC + Data Scoping Admin, Master Siswa + Barcode ID Unik, Absensi Barcode & Rekap, Profil Umum + Riwayat Absensi, Dashboard Harian. |
+| **Fase 1 — MVP** | `US-001`, `US-002`, `US-003`, `US-005`, `US-006`, `US-007`, `US-008`, `US-009`, `US-011`, `US-012`, `US-012B`, `US-012C`, `US-013`, `US-014`, `US-015`, `US-016`, `US-017`, `US-018`, `US-019`, `US-028`, `US-033` | Fondasi RBAC + Data Scoping (termasuk 3 shift Wali Asuh), Master Siswa + QR ID Unik, PWA Scanner Lokal + Batch Sync + Geofencing, Profil Umum + Riwayat Absensi, Dashboard Harian. |
 | **Fase 2 — Profil 360° & Analitik** | `US-004`, `US-010`, `US-020`, `US-021`, `US-022`, `US-023`, `US-024`, `US-025`, `US-026`, `US-029`, `US-030`, `US-031`, `US-032` | Matriks Izin Dinamis, Prestasi, Nilai Rapor, Catatan Perkembangan & Privasi BK, Dashboard Wakasek & Early Warning BK, Audit Log. |
-| **Fase 3 — Pengayaan Operasional** | `US-027` + Pengembangan lanjutan (Mode Offline Scanner, Notifikasi Otomatis, Integrasi Dokumen SR 8) | Kolaborasi tindak lanjut, ketahanan offline, notifikasi, integrasi eksternal. |
+| **Fase 3 — Portal Orang Tua & Pengayaan** | `US-027`, `US-034` + Pengembangan lanjutan (Notifikasi Otomatis, Integrasi Dokumen SR 8) | Portal Orang Tua (*read-only* anaknya sendiri), kolaborasi tindak lanjut, notifikasi otomatis, integrasi eksternal. |

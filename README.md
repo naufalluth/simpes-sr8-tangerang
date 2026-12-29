@@ -19,8 +19,9 @@ Platform ini dirancang sebagai pusat pengelolaan data peserta didik secara aman 
 
 | Dokumen | Deskripsi |
 | :--- | :--- |
-| [docs/PRD.md](docs/PRD.md) | Product Requirements Document (visi, aktor, matriks otoritas, kebutuhan fungsional & non-fungsional, model data, roadmap, dan pertanyaan terbuka). |
-| [docs/USER_STORIES.md](docs/USER_STORIES.md) | Daftar lengkap Epic, 33 User Stories, prioritas MoSCoW, Acceptance Criteria (Given/When/Then), dan pemetaan fase rilis. |
+| [docs/PRD.md](docs/PRD.md) | Product Requirements Document v1.1 (visi, skala SR 8, aktor & 3 shift Wali Asuh, matriks otoritas, offline batch sync, geofencing, roadmap termasuk Portal Orang Tua). |
+| [docs/USER_STORIES.md](docs/USER_STORIES.md) | Daftar lengkap 7 Epic, 36 User Stories, prioritas MoSCoW, Acceptance Criteria (Given/When/Then), dan pemetaan fase rilis. |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Desain teknis *Offline-First Session Batch Sync*, Geofencing, rekomendasi tech stack serverless gratisan, dan estimasi beban free tier. |
 
 ## Status Proyek
 Saat ini proyek berada pada tahap **Perencanaan & Spesifikasi Produk (v1.0 Draft)**. Langkah berikutnya setelah review PRD dan User Stories adalah menentukan arsitektur teknis (*tech stack*), skema basis data, dan mulai implementasi **Fase 1 (MVP)**.
