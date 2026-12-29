@@ -1,10 +1,16 @@
 "use client";
 
-import { ArrowLeft, Award, BookOpen, CalendarCheck2, FileText, Lock, User } from "lucide-react";
+import { ArrowLeft, Award, BookOpen, CalendarCheck2, FileText, Lock, Plus, User } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import {
+  AddAchievementDrawer,
+  AddDevelopmentNoteDrawer,
+} from "@/components/student-profile/profile-entry-drawers";
+import {
+  canMutateRecordInSimpesCore,
   getSourceAppDisplayLabel,
   isReadOnlyExternalRecord,
 } from "@/modules/student-profile/domain/single-writer-policy";
@@ -68,6 +74,49 @@ export default function StudentProfile360Page() {
   const [profile, setProfile] = useState<StudentProfileData | null>(null);
   const [activeTab, setActiveTab] = useState<ProfileTab>("umum");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [achievementDrawerOpen, setAchievementDrawerOpen] = useState(false);
+  const [noteDrawerOpen, setNoteDrawerOpen] = useState(false);
+
+  const handleCycleFollowUp = async (
+    noteId: string,
+    currentStatus: string,
+    sourceApp: string,
+  ) => {
+    if (!canMutateRecordInSimpesCore(sourceApp)) {
+      toast.error("Data dari aplikasi eksternal bersifat Read-Only (Single Writer).");
+      return;
+    }
+    const nextStatus =
+      currentStatus === "OPEN"
+        ? "MONITORING"
+        : currentStatus === "MONITORING"
+          ? "RESOLVED"
+          : "OPEN";
+
+    const res = await fetch(
+      `/api/v1/students/${params.id}/development-notes/${noteId}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ followUpStatus: nextStatus }),
+      },
+    );
+    if (!res.ok) {
+      toast.error("Gagal memperbarui status tindak lanjut.");
+      return;
+    }
+    setProfile((prev) =>
+      prev
+        ? {
+            ...prev,
+            developmentNotes: prev.developmentNotes.map((n) =>
+              n.id === noteId ? { ...n, followUpStatus: nextStatus } : n,
+            ),
+          }
+        : prev,
+    );
+    toast.success(`Status tindak lanjut diubah menjadi ${nextStatus}.`);
+  };
 
   useEffect(() => {
     const loadProfile = async () => {
@@ -279,6 +328,16 @@ export default function StudentProfile360Page() {
 
           {activeTab === "prestasi" ? (
             <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-sm">Daftar Prestasi</strong>
+                <button
+                  type="button"
+                  onClick={() => setAchievementDrawerOpen(true)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Prestasi
+                </button>
+              </div>
               {profile.achievements.some((a) => isReadOnlyExternalRecord(a.sourceApp)) ? (
                 <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--status-info-bg)] text-[var(--status-info)] text-xs font-medium">
                   <Lock className="w-3.5 h-3.5 shrink-0" />
@@ -289,7 +348,12 @@ export default function StudentProfile360Page() {
                 {profile.achievements.map((item) => (
                   <div key={item.id} className="py-2.5 flex items-center justify-between gap-2">
                     <div>
-                      <div className="font-semibold text-sm">{item.title}</div>
+                      <div className="font-semibold text-sm flex items-center gap-1.5">
+                        {item.title}
+                        {isReadOnlyExternalRecord(item.sourceApp) ? (
+                          <Lock className="w-3 h-3 text-[var(--status-info)]" />
+                        ) : null}
+                      </div>
                       <div className="text-xs text-[var(--text-muted)]">
                         {item.category} • {item.achievedDate} • Sumber:{" "}
                         {getSourceAppDisplayLabel(item.sourceApp)}
@@ -332,35 +396,84 @@ export default function StudentProfile360Page() {
 
           {activeTab === "catatan" ? (
             <div className="space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <strong className="text-sm">Catatan Perkembangan</strong>
+                <button
+                  type="button"
+                  onClick={() => setNoteDrawerOpen(true)}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-95"
+                >
+                  <Plus className="w-3.5 h-3.5" /> Tambah Catatan
+                </button>
+              </div>
               <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl bg-[var(--status-info-bg)] text-[var(--status-info)] text-xs font-medium">
                 <Lock className="w-3.5 h-3.5 shrink-0" />
                 <span>
-                  Rekomendasi BK berasal dari <strong>MSGC Lokal</strong>. Data konseling rahasia
-                  tetap aman 100% di server lokal BK.
+                  Rekomendasi BK berasal dari <strong>MSGC Lokal</strong> (Read-Only). Data
+                  konseling rahasia tetap aman 100% di server lokal BK.
                 </span>
               </div>
               <div className="divide-y divide-[var(--border-default)]">
-                {profile.developmentNotes.map((note) => (
-                  <div key={note.id} className="py-3 space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold">
-                        {getSourceAppDisplayLabel(note.sourceApp)}
-                      </span>
-                      <span className="text-[11px] text-[var(--text-muted)] font-mono-tabular">
-                        {note.followUpStatus}
-                      </span>
+                {profile.developmentNotes.map((note) => {
+                  const mutable = canMutateRecordInSimpesCore(note.sourceApp);
+                  return (
+                    <div key={note.id} className="py-3 space-y-1.5">
+                      <div className="flex items-center justify-between gap-2 flex-wrap">
+                        <div className="flex items-center gap-2">
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold">
+                            {!mutable ? <Lock className="w-3 h-3" /> : null}
+                            {getSourceAppDisplayLabel(note.sourceApp)}
+                          </span>
+                          <span className="text-[11px] text-[var(--text-muted)] font-mono-tabular">
+                            {note.followUpStatus}
+                          </span>
+                        </div>
+                        {mutable ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              handleCycleFollowUp(note.id, note.followUpStatus, note.sourceApp)
+                            }
+                            className="px-2.5 py-1 rounded-full border border-[var(--border-default)] text-[11px] font-semibold hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-95"
+                          >
+                            Ubah Status
+                          </button>
+                        ) : null}
+                      </div>
+                      <div className="font-semibold text-sm">{note.title}</div>
+                      <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                        {note.content}
+                      </p>
                     </div>
-                    <div className="font-semibold text-sm">{note.title}</div>
-                    <p className="text-xs text-[var(--text-muted)] leading-relaxed">
-                      {note.content}
-                    </p>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ) : null}
         </section>
       </main>
+
+      <AddAchievementDrawer
+        studentId={profile.id}
+        open={achievementDrawerOpen}
+        onOpenChange={setAchievementDrawerOpen}
+        onCreated={(item) =>
+          setProfile((prev) =>
+            prev ? { ...prev, achievements: [item, ...prev.achievements] } : prev,
+          )
+        }
+      />
+
+      <AddDevelopmentNoteDrawer
+        studentId={profile.id}
+        open={noteDrawerOpen}
+        onOpenChange={setNoteDrawerOpen}
+        onCreated={(item) =>
+          setProfile((prev) =>
+            prev ? { ...prev, developmentNotes: [item, ...prev.developmentNotes] } : prev,
+          )
+        }
+      />
     </div>
   );
 }

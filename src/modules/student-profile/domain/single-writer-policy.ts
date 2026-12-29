@@ -4,6 +4,10 @@ export const isReadOnlyExternalRecord = (sourceApp: string): boolean => {
   return sourceApp !== SIMPES_CORE_SOURCE;
 };
 
+export const canMutateRecordInSimpesCore = (sourceApp: string): boolean => {
+  return sourceApp === SIMPES_CORE_SOURCE;
+};
+
 export const getSourceAppDisplayLabel = (sourceApp: string): string => {
   const labels: Record<string, string> = {
     "simpes-core": "SIMPES Core",
