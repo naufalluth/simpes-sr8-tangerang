@@ -7,15 +7,17 @@ import {
   KeyRound,
   MapPin,
   RefreshCcw,
+  ScrollText,
   ShieldAlert,
   Upload,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { AuditLogPanel } from "@/components/admin/audit-log-panel";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
 
-type AdminTab = "csv" | "qr" | "shift" | "settings" | "integrations";
+type AdminTab = "csv" | "qr" | "shift" | "settings" | "integrations" | "audit";
 
 const SAMPLE_CSV = `full_name,gender,class_name,care_group_code,nisn,emergency_contact
 Arif Budiman,L,VII-A,A-01,0119000201,0812-1111-2222
@@ -180,6 +182,7 @@ export default function AdminPanelPage() {
     { id: "shift", label: "Substitute Shift", icon: CalendarClock },
     { id: "settings", label: "Geofencing & Policy", icon: MapPin },
     { id: "integrations", label: "API Key Satelit", icon: KeyRound },
+    { id: "audit", label: "Audit Log", icon: ScrollText },
   ];
 
   return (
@@ -539,6 +542,9 @@ export default function AdminPanelPage() {
             ) : null}
           </form>
         ) : null}
+
+        {/* TAB 6: AUDIT LOG */}
+        {activeTab === "audit" ? <AuditLogPanel /> : null}
       </main>
     </div>
   );

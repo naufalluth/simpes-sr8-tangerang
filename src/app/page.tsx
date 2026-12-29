@@ -15,6 +15,7 @@ import {
 import Link from "next/link";
 import { toast } from "sonner";
 import { LogoutButton } from "@/components/auth/logout-button";
+import { EarlyWarningWidget } from "@/components/dashboard/early-warning-widget";
 import { type AccentPreset, useAppTheme } from "@/components/providers/app-providers";
 
 const ACCENT_OPTIONS: Array<{ id: AccentPreset; label: string; hex: string }> = [
@@ -151,6 +152,9 @@ export default function HomePage() {
               </div>
             </div>
           </section>
+
+          {/* Early Warning Widget (BK / Wakasek Kesiswaan / Wali) */}
+          <EarlyWarningWidget />
 
           {/* Status Scaffolding Card */}
           <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5">
