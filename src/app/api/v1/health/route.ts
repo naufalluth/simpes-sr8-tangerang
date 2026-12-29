@@ -14,7 +14,7 @@ export const GET = async (request: Request) => {
     } else {
       try {
         const db = getDb();
-        await db.execute(sql`SELECT 1`);
+        await db.run(sql`SELECT 1`);
         dbStatus = "ok";
       } catch {
         dbStatus = "error";

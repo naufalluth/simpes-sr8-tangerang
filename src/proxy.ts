@@ -1,13 +1,16 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+const STAFF_SESSION_COOKIE_NAME = "simpes_staff_session";
 const PARENT_SESSION_COOKIE_NAME = "simpes_parent_session";
 
 const PUBLIC_PATHS = [
   "/login",
   "/manifest.webmanifest",
   "/api/v1/health",
+  "/api/v1/auth/login",
+  "/api/v1/auth/logout",
   "/api/v1/auth/parent-login",
+  "/api/v1/internal/dispatch",
 ];
 
 export async function proxy(request: NextRequest) {
@@ -17,8 +20,12 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
+  if (pathname.startsWith("/api/v1/integrations")) {
+    return NextResponse.next();
+  }
+
   // Allow Parent Portal routes when a signed parent session cookie is present.
-  // Full HMAC verification runs inside the /api/v1/parent/* route handlers.
+  // Full HMAC verification runs inside /api/v1/parent/* route handlers.
   const hasParentCookie = Boolean(request.cookies.get(PARENT_SESSION_COOKIE_NAME)?.value);
   if (
     hasParentCookie &&
@@ -29,48 +36,21 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
-
-  // Allow local preview before Supabase env vars are configured
-  if (!supabaseUrl || !supabaseAnonKey) {
+  // Allow staff routes when a signed staff session cookie is present.
+  // Full HMAC verification runs inside getAuthenticatedStaffUser() on API handlers.
+  const hasStaffCookie = Boolean(request.cookies.get(STAFF_SESSION_COOKIE_NAME)?.value);
+  if (hasStaffCookie) {
     return NextResponse.next();
   }
 
-  let response = NextResponse.next({ request });
-
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (
-        cookiesToSet: Array<{ name: string; value: string; options?: CookieOptions }>,
-      ) => {
-        for (const { name, value } of cookiesToSet) {
-          request.cookies.set(name, value);
-        }
-        response = NextResponse.next({ request });
-        for (const { name, value, options } of cookiesToSet) {
-          response.cookies.set(name, value, options);
-        }
-      },
-    },
-  });
-
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user && !pathname.startsWith("/api/v1/integrations")) {
-    if (pathname.startsWith("/api/")) {
-      return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
-    }
-    const loginUrl = request.nextUrl.clone();
-    loginUrl.pathname = "/login";
-    loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+  if (pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
-  return response;
+  const loginUrl = request.nextUrl.clone();
+  loginUrl.pathname = "/login";
+  loginUrl.searchParams.set("next", pathname);
+  return NextResponse.redirect(loginUrl);
 }
 
 export const config = {

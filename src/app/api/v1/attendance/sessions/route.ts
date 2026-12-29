@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import { attendanceRecords, attendanceSessions, users } from "@/db/schema";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 
 const DEMO_SESSIONS = [
   {
@@ -48,17 +48,12 @@ const DEMO_SESSIONS = [
 ];
 
 export const GET = async () => {
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     return NextResponse.json({ mode: "demo", sessions: DEMO_SESSIONS });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getAuthenticatedStaffUser();
+  if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
@@ -78,9 +73,9 @@ export const GET = async () => {
       locationStatus: attendanceSessions.locationStatus,
       distanceMeters: attendanceSessions.distanceMeters,
       syncStatus: attendanceSessions.syncStatus,
-      presentCount: sql<number>`count(${attendanceRecords.id}) filter (where ${attendanceRecords.status} = 'PRESENT')::int`,
-      lateCount: sql<number>`count(${attendanceRecords.id}) filter (where ${attendanceRecords.status} = 'LATE')::int`,
-      absentCount: sql<number>`count(${attendanceRecords.id}) filter (where ${attendanceRecords.status} = 'ABSENT')::int`,
+      presentCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'PRESENT' then 1 else 0 end), 0)`,
+      lateCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'LATE' then 1 else 0 end), 0)`,
+      absentCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'ABSENT' then 1 else 0 end), 0)`,
     })
     .from(attendanceSessions)
     .innerJoin(users, eq(users.id, attendanceSessions.conductedBy))

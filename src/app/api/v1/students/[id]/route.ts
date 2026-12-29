@@ -16,7 +16,7 @@ import {
 } from "@/db/schema";
 import { canReadStudent } from "@/modules/identity-access/domain/scope-authorizer";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 import { DEMO_STUDENTS } from "@/modules/student-registry/domain/demo-students";
 
 export const GET = async (
@@ -25,7 +25,7 @@ export const GET = async (
 ) => {
   const { id: studentId } = await context.params;
 
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     const demo = DEMO_STUDENTS.find((s) => s.id === studentId) ?? DEMO_STUDENTS[0];
     return NextResponse.json({
       mode: "demo",
@@ -76,13 +76,8 @@ export const GET = async (
   }
 
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-
-    if (error || !user) {
+    const user = await getAuthenticatedStaffUser();
+  if (!user) {
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
 

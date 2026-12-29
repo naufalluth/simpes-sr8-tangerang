@@ -1,5 +1,5 @@
-import { createClient } from "@supabase/supabase-js";
 import { eq } from "drizzle-orm";
+import { hashPassword } from "@/modules/identity-access/domain/password-hash";
 import { getDb } from "./client";
 import {
   academicYears,
@@ -24,49 +24,12 @@ import {
 
 const DEFAULT_SEED_PASSWORD = process.env.SEED_DEFAULT_PASSWORD ?? "SimpesSR8!2026";
 
-const syncSupabaseAuthUsers = async (
-  staffUsers: Array<{ id: string; email: string; fullName: string }>,
-) => {
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !serviceKey) {
-    console.log(
-      "Skipping Supabase Auth user creation (set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to create loginable accounts).",
-    );
-    return;
-  }
-
-  const adminClient = createClient(supabaseUrl, serviceKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
-  // Create Admin + sample accounts (or all if SEED_ALL_AUTH=true)
-  const targets =
-    process.env.SEED_ALL_AUTH === "true" ? staffUsers : staffUsers.slice(0, 12);
-
-  for (const staff of targets) {
-    const { error } = await adminClient.auth.admin.createUser({
-      id: staff.id,
-      email: staff.email,
-      password: DEFAULT_SEED_PASSWORD,
-      email_confirm: true,
-      user_metadata: { full_name: staff.fullName },
-    });
-    if (error && !error.message.toLowerCase().includes("already")) {
-      console.warn(`Supabase Auth warning for ${staff.email}: ${error.message}`);
-    }
-  }
-  console.log(`Synced ${targets.length} Supabase Auth accounts.`);
-};
-
 const runSeed = async () => {
   const db = getDb();
   const data = buildSr8SeedDataset();
+  const defaultPasswordHash = hashPassword(DEFAULT_SEED_PASSWORD);
 
-  console.log("Seeding SIMPES SR 8 Kabupaten Tangerang dataset...");
-
-  await syncSupabaseAuthUsers(data.staffUsers);
+  console.log("Seeding SIMPES SR 8 Kabupaten Tangerang (SQLite / libSQL) dataset...");
 
   // 1. Roles & Permissions
   await db.insert(roles).values(SEED_ROLES).onConflictDoNothing();
@@ -82,6 +45,7 @@ const runSeed = async () => {
       data.staffUsers.map((u) => ({
         id: u.id,
         email: u.email,
+        passwordHash: defaultPasswordHash,
         fullName: u.fullName,
         nipOrCode: u.nipOrCode,
         isActive: true,

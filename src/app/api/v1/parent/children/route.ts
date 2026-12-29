@@ -8,7 +8,7 @@ import {
   verifyParentSessionToken,
 } from "@/modules/identity-access/domain/parent-session-token";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 import { DEMO_STUDENTS } from "@/modules/student-registry/domain/demo-students";
 
 export const GET = async () => {
@@ -16,7 +16,7 @@ export const GET = async () => {
   const parentToken = cookieStore.get(PARENT_SESSION_COOKIE_NAME)?.value;
   const parentSession = verifyParentSessionToken(parentToken);
 
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     const demoChild = parentSession
       ? DEMO_STUDENTS.find((s) => s.id === parentSession.studentId) ?? DEMO_STUDENTS[0]
       : DEMO_STUDENTS[0];
@@ -58,13 +58,8 @@ export const GET = async () => {
   }
 
   // Path 2: Supabase Auth ORANG_TUA / ADMIN account
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getAuthenticatedStaffUser();
+  if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
@@ -78,7 +73,7 @@ export const GET = async () => {
   }
 
   if (authContext.linkedStudentIds.length === 0) {
-    return NextResponse.json({ mode: "live", authMethod: "supabase", children: [] });
+    return NextResponse.json({ mode: "live", authMethod: "staff_session", children: [] });
   }
 
   const rows = await db
@@ -100,5 +95,5 @@ export const GET = async () => {
     .leftJoin(careGroups, eq(careGroups.id, studentEnrollments.careGroupId))
     .where(inArray(students.id, authContext.linkedStudentIds));
 
-  return NextResponse.json({ mode: "live", authMethod: "supabase", children: rows });
+  return NextResponse.json({ mode: "live", authMethod: "staff_session", children: rows });
 };

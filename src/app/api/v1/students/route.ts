@@ -11,7 +11,7 @@ import {
 } from "@/db/schema";
 import { canReadStudent } from "@/modules/identity-access/domain/scope-authorizer";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 import { DEMO_STUDENTS } from "@/modules/student-registry/domain/demo-students";
 
 export const GET = async (request: Request) => {
@@ -19,7 +19,7 @@ export const GET = async (request: Request) => {
   const q = searchParams.get("q")?.trim().toLowerCase() ?? "";
   const classFilter = searchParams.get("class")?.trim() ?? "";
 
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     const filtered = DEMO_STUDENTS.filter((s) => {
       const matchQ =
         !q ||
@@ -32,13 +32,8 @@ export const GET = async (request: Request) => {
   }
 
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-
-    if (error || !user) {
+    const user = await getAuthenticatedStaffUser();
+  if (!user) {
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
 

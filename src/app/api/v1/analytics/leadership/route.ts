@@ -11,7 +11,7 @@ import {
 } from "@/db/schema";
 import type { RoleCode } from "@/modules/identity-access/domain/scope-authorizer";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 
 const LEADERSHIP_ROLES: RoleCode[] = [
   "ADMIN",
@@ -41,17 +41,12 @@ const DEMO_ANALYTICS = {
 };
 
 export const GET = async () => {
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     return NextResponse.json({ mode: "demo", ...DEMO_ANALYTICS });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getAuthenticatedStaffUser();
+  if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
@@ -79,11 +74,11 @@ export const GET = async () => {
     db
       .select({
         className: classrooms.name,
-        studentCount: sql<number>`count(distinct ${studentEnrollments.studentId})::int`,
-        presentCount: sql<number>`count(${attendanceRecords.id}) filter (where ${attendanceRecords.status} = 'PRESENT' and ${attendanceRecords.recordState} = 'ACTIVE')::int`,
-        lateCount: sql<number>`count(${attendanceRecords.id}) filter (where ${attendanceRecords.status} = 'LATE' and ${attendanceRecords.recordState} = 'ACTIVE')::int`,
-        absentCount: sql<number>`count(${attendanceRecords.id}) filter (where ${attendanceRecords.status} = 'ABSENT' and ${attendanceRecords.recordState} = 'ACTIVE')::int`,
-        finalizedReports: sql<number>`count(distinct ${reportCards.id}) filter (where ${reportCards.status} = 'FINAL')::int`,
+        studentCount: sql<number>`count(distinct ${studentEnrollments.studentId})`,
+        presentCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'PRESENT' and ${attendanceRecords.recordState} = 'ACTIVE' then 1 else 0 end), 0)`,
+        lateCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'LATE' and ${attendanceRecords.recordState} = 'ACTIVE' then 1 else 0 end), 0)`,
+        absentCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'ABSENT' and ${attendanceRecords.recordState} = 'ACTIVE' then 1 else 0 end), 0)`,
+        finalizedReports: sql<number>`count(distinct case when ${reportCards.status} = 'FINAL' then ${reportCards.id} else null end)`,
       })
       .from(classrooms)
       .leftJoin(
@@ -106,7 +101,7 @@ export const GET = async () => {
     db
       .select({
         level: achievements.level,
-        count: sql<number>`count(*)::int`,
+        count: sql<number>`count(*)`,
       })
       .from(achievements)
       .where(eq(achievements.academicYearId, activeYear.id))

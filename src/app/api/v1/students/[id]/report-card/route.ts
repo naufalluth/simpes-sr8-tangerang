@@ -5,7 +5,7 @@ import { getDb } from "@/db/client";
 import { academicYears, auditLogs, reportCards, studentEnrollments } from "@/db/schema";
 import type { RoleCode } from "@/modules/identity-access/domain/scope-authorizer";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 import {
   canMutateRecordInSimpesCore,
   SIMPES_CORE_SOURCE,
@@ -35,7 +35,7 @@ export const POST = async (
     return NextResponse.json({ error: "INVALID_REPORT_CARD_PAYLOAD" }, { status: 400 });
   }
 
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     return NextResponse.json({
       mode: "demo",
       reportCard: {
@@ -46,13 +46,8 @@ export const POST = async (
     });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getAuthenticatedStaffUser();
+  if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 

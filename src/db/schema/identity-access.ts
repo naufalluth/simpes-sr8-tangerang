@@ -1,130 +1,138 @@
+import crypto from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
-  boolean,
   check,
-  date,
-  doublePrecision,
   index,
   integer,
-  pgTable,
   primaryKey,
-  smallint,
+  real,
+  sqliteTable,
   text,
-  timestamp,
   uniqueIndex,
-  uuid,
-  varchar,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 
-export const users = pgTable("users", {
-  id: uuid("id").primaryKey(), // 1-to-1 with Supabase auth.users.id
-  email: varchar("email", { length: 255 }).notNull().unique(),
-  fullName: varchar("full_name", { length: 150 }).notNull(),
-  nipOrCode: varchar("nip_or_code", { length: 50 }),
-  phone: varchar("phone", { length: 30 }),
-  isActive: boolean("is_active").notNull().default(true),
-  mustChangePassword: boolean("must_change_password").notNull().default(false),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+const uuidPk = () =>
+  text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+
+const nowTs = (colName: string) =>
+  integer(colName, { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date());
+
+export const users = sqliteTable("users", {
+  id: uuidPk(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash"),
+  fullName: text("full_name").notNull(),
+  nipOrCode: text("nip_or_code"),
+  phone: text("phone"),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  mustChangePassword: integer("must_change_password", { mode: "boolean" })
+    .notNull()
+    .default(false),
+  createdAt: nowTs("created_at"),
+  updatedAt: nowTs("updated_at"),
 });
 
-export const roles = pgTable("roles", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  code: varchar("code", { length: 50 }).notNull().unique(),
-  name: varchar("name", { length: 100 }).notNull(),
+export const roles = sqliteTable("roles", {
+  id: uuidPk(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
   description: text("description"),
 });
 
-export const permissions = pgTable("permissions", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  code: varchar("code", { length: 80 }).notNull().unique(),
+export const permissions = sqliteTable("permissions", {
+  id: uuidPk(),
+  code: text("code").notNull().unique(),
   description: text("description"),
 });
 
-export const rolePermissions = pgTable(
+export const rolePermissions = sqliteTable(
   "role_permissions",
   {
-    roleId: uuid("role_id")
+    roleId: text("role_id")
       .notNull()
       .references(() => roles.id, { onDelete: "cascade" }),
-    permissionId: uuid("permission_id")
+    permissionId: text("permission_id")
       .notNull()
       .references(() => permissions.id, { onDelete: "cascade" }),
   },
   (t) => [primaryKey({ columns: [t.roleId, t.permissionId] })],
 );
 
-export const userRoles = pgTable(
+export const userRoles = sqliteTable(
   "user_roles",
   {
-    userId: uuid("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    roleId: uuid("role_id")
+    roleId: text("role_id")
       .notNull()
       .references(() => roles.id, { onDelete: "cascade" }),
-    assignedBy: uuid("assigned_by").references(() => users.id, { onDelete: "restrict" }),
-    assignedAt: timestamp("assigned_at", { withTimezone: true }).notNull().defaultNow(),
+    assignedBy: text("assigned_by").references(() => users.id, { onDelete: "restrict" }),
+    assignedAt: nowTs("assigned_at"),
   },
   (t) => [primaryKey({ columns: [t.userId, t.roleId] })],
 );
 
-export const academicYears = pgTable(
+export const academicYears = sqliteTable(
   "academic_years",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    name: varchar("name", { length: 20 }).notNull(),
-    semester: varchar("semester", { length: 10 }).notNull(),
-    startDate: date("start_date").notNull(),
-    endDate: date("end_date").notNull(),
-    isActive: boolean("is_active").notNull().default(false),
+    id: uuidPk(),
+    name: text("name").notNull(),
+    semester: text("semester").notNull(),
+    startDate: text("start_date").notNull(),
+    endDate: text("end_date").notNull(),
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     check("chk_academic_semester", sql`${t.semester} IN ('GANJIL', 'GENAP')`),
     uniqueIndex("uq_academic_year_semester").on(t.name, t.semester),
     uniqueIndex("uq_academic_year_single_active")
       .on(t.isActive)
-      .where(sql`${t.isActive} = true`),
+      .where(sql`${t.isActive} = 1`),
   ],
 );
 
-export const classrooms = pgTable(
+export const classrooms = sqliteTable(
   "classrooms",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    academicYearId: uuid("academic_year_id")
+    id: uuidPk(),
+    academicYearId: text("academic_year_id")
       .notNull()
       .references(() => academicYears.id, { onDelete: "restrict" }),
-    name: varchar("name", { length: 50 }).notNull(),
-    gradeLevel: smallint("grade_level").notNull(),
-    homeroomTeacherId: uuid("homeroom_teacher_id").references(() => users.id, {
+    name: text("name").notNull(),
+    gradeLevel: integer("grade_level").notNull(),
+    homeroomTeacherId: text("homeroom_teacher_id").references(() => users.id, {
       onDelete: "restrict",
     }),
   },
   (t) => [uniqueIndex("uq_classroom_year_name").on(t.academicYearId, t.name)],
 );
 
-export const subjects = pgTable("subjects", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  code: varchar("code", { length: 30 }).notNull().unique(),
-  name: varchar("name", { length: 100 }).notNull(),
-  isActive: boolean("is_active").notNull().default(true),
+export const subjects = sqliteTable("subjects", {
+  id: uuidPk(),
+  code: text("code").notNull().unique(),
+  name: text("name").notNull(),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
 });
 
-export const teacherSubjectAssignments = pgTable(
+export const teacherSubjectAssignments = sqliteTable(
   "teacher_subject_assignments",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    academicYearId: uuid("academic_year_id")
+    id: uuidPk(),
+    academicYearId: text("academic_year_id")
       .notNull()
       .references(() => academicYears.id, { onDelete: "restrict" }),
-    userId: uuid("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    classroomId: uuid("classroom_id")
+    classroomId: text("classroom_id")
       .notNull()
       .references(() => classrooms.id, { onDelete: "restrict" }),
-    subjectId: uuid("subject_id")
+    subjectId: text("subject_id")
       .notNull()
       .references(() => subjects.id, { onDelete: "restrict" }),
   },
@@ -138,56 +146,56 @@ export const teacherSubjectAssignments = pgTable(
   ],
 );
 
-export const counselorScopeAssignments = pgTable(
+export const counselorScopeAssignments = sqliteTable(
   "counselor_scope_assignments",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    academicYearId: uuid("academic_year_id")
+    id: uuidPk(),
+    academicYearId: text("academic_year_id")
       .notNull()
       .references(() => academicYears.id, { onDelete: "restrict" }),
-    userId: uuid("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    classroomId: uuid("classroom_id").references(() => classrooms.id, {
+    classroomId: text("classroom_id").references(() => classrooms.id, {
       onDelete: "restrict",
     }),
-    gradeLevel: smallint("grade_level"),
-    isAllStudents: boolean("is_all_students").notNull().default(false),
+    gradeLevel: integer("grade_level"),
+    isAllStudents: integer("is_all_students", { mode: "boolean" }).notNull().default(false),
   },
   (t) => [
     check(
       "chk_counselor_scope_non_empty",
-      sql`${t.isAllStudents} = true OR ${t.classroomId} IS NOT NULL OR ${t.gradeLevel} IS NOT NULL`,
+      sql`${t.isAllStudents} = 1 OR ${t.classroomId} IS NOT NULL OR ${t.gradeLevel} IS NOT NULL`,
     ),
   ],
 );
 
-export const careGroups = pgTable(
+export const careGroups = sqliteTable(
   "care_groups",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    academicYearId: uuid("academic_year_id")
+    id: uuidPk(),
+    academicYearId: text("academic_year_id")
       .notNull()
       .references(() => academicYears.id, { onDelete: "restrict" }),
-    code: varchar("code", { length: 20 }).notNull(),
-    name: varchar("name", { length: 100 }).notNull(),
+    code: text("code").notNull(),
+    name: text("name").notNull(),
   },
   (t) => [uniqueIndex("uq_care_group_year_code").on(t.academicYearId, t.code)],
 );
 
-export const careGroupShiftAssignments = pgTable(
+export const careGroupShiftAssignments = sqliteTable(
   "care_group_shift_assignments",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    careGroupId: uuid("care_group_id")
+    id: uuidPk(),
+    careGroupId: text("care_group_id")
       .notNull()
       .references(() => careGroups.id, { onDelete: "restrict" }),
-    userId: uuid("user_id")
+    userId: text("user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    shiftCode: varchar("shift_code", { length: 10 }).notNull(),
-    effectiveFrom: date("effective_from").notNull(),
-    effectiveTo: date("effective_to"),
+    shiftCode: text("shift_code").notNull(),
+    effectiveFrom: text("effective_from").notNull(),
+    effectiveTo: text("effective_to"),
   },
   (t) => [
     check("chk_shift_code", sql`${t.shiftCode} IN ('SHIFT_1', 'SHIFT_2', 'SHIFT_3')`),
@@ -203,26 +211,26 @@ export const careGroupShiftAssignments = pgTable(
   ],
 );
 
-export const shiftSubstitutions = pgTable(
+export const shiftSubstitutions = sqliteTable(
   "shift_substitutions",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    careGroupId: uuid("care_group_id")
+    id: uuidPk(),
+    careGroupId: text("care_group_id")
       .notNull()
       .references(() => careGroups.id, { onDelete: "restrict" }),
-    shiftCode: varchar("shift_code", { length: 10 }).notNull(),
-    originalUserId: uuid("original_user_id")
+    shiftCode: text("shift_code").notNull(),
+    originalUserId: text("original_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    substituteUserId: uuid("substitute_user_id")
+    substituteUserId: text("substitute_user_id")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    substitutionDate: date("substitution_date").notNull(),
+    substitutionDate: text("substitution_date").notNull(),
     reason: text("reason").notNull(),
-    approvedBy: uuid("approved_by")
+    approvedBy: text("approved_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: nowTs("created_at"),
   },
   (t) => [
     check("chk_sub_shift_code", sql`${t.shiftCode} IN ('SHIFT_1', 'SHIFT_2', 'SHIFT_3')`),
@@ -236,20 +244,18 @@ export const shiftSubstitutions = pgTable(
   ],
 );
 
-export const schoolSettings = pgTable(
+export const schoolSettings = sqliteTable(
   "school_settings",
   {
-    id: smallint("id").primaryKey().default(1),
-    schoolName: varchar("school_name", { length: 150 }).notNull(),
-    geofenceLat: doublePrecision("geofence_lat").notNull(),
-    geofenceLng: doublePrecision("geofence_lng").notNull(),
+    id: integer("id").primaryKey().default(1),
+    schoolName: text("school_name").notNull(),
+    geofenceLat: real("geofence_lat").notNull(),
+    geofenceLng: real("geofence_lng").notNull(),
     geofenceRadiusMeters: integer("geofence_radius_meters").notNull().default(200),
-    geofencePolicy: varchar("geofence_policy", { length: 20 })
-      .notNull()
-      .default("SOFT_FLAG"),
+    geofencePolicy: text("geofence_policy").notNull().default("SOFT_FLAG"),
     syncWindowHours: integer("sync_window_hours").notNull().default(24),
-    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "restrict" }),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "restrict" }),
+    updatedAt: nowTs("updated_at"),
   },
   (t) => [
     check("chk_school_settings_singleton", sql`${t.id} = 1`),

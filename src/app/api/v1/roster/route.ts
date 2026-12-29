@@ -10,7 +10,7 @@ import {
 } from "@/db/schema";
 import { canReadStudent } from "@/modules/identity-access/domain/scope-authorizer";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 
 const DEMO_ROSTER = [
   { studentId: "11111111-1111-4111-a111-000000000001", qrToken: "demo_qr_0001", shortName: "Ahmad F.", className: "VII-A", careGroupId: "A-01" },
@@ -25,7 +25,7 @@ const DEMO_ROSTER = [
 
 export const GET = async () => {
   // Local preview mode when Supabase/DB env vars are not yet configured
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     return NextResponse.json({
       mode: "demo",
       roster: DEMO_ROSTER,
@@ -34,13 +34,8 @@ export const GET = async () => {
   }
 
   try {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-
-    if (error || !user) {
+    const user = await getAuthenticatedStaffUser();
+  if (!user) {
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
 

@@ -1,37 +1,39 @@
+import crypto from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
-  boolean,
   check,
-  date,
   index,
-  inet,
   integer,
-  jsonb,
-  pgTable,
+  sqliteTable,
   text,
-  timestamp,
   uniqueIndex,
-  uuid,
-  varchar,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 import { users } from "./identity-access";
 import { students } from "./student-registry";
 
-export const integrationClients = pgTable(
+const uuidPk = () =>
+  text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+
+const nowTs = (colName: string) =>
+  integer(colName, { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date());
+
+export const integrationClients = sqliteTable(
   "integration_clients",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    code: varchar("code", { length: 50 }).notNull().unique(),
-    name: varchar("name", { length: 120 }).notNull(),
-    connectionMode: varchar("connection_mode", { length: 20 })
-      .notNull()
-      .default("LOCAL_OUTBOUND"),
+    id: uuidPk(),
+    code: text("code").notNull().unique(),
+    name: text("name").notNull(),
+    connectionMode: text("connection_mode").notNull().default("LOCAL_OUTBOUND"),
     rateLimitPerMin: integer("rate_limit_per_min").notNull().default(60),
-    isActive: boolean("is_active").notNull().default(true),
-    createdBy: uuid("created_by")
+    isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+    createdBy: text("created_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: nowTs("created_at"),
   },
   (t) => [
     check(
@@ -42,36 +44,36 @@ export const integrationClients = pgTable(
   ],
 );
 
-export const integrationApiKeys = pgTable("integration_api_keys", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  clientId: uuid("client_id")
+export const integrationApiKeys = sqliteTable("integration_api_keys", {
+  id: uuidPk(),
+  clientId: text("client_id")
     .notNull()
     .references(() => integrationClients.id, { onDelete: "restrict" }),
-  keyPrefix: varchar("key_prefix", { length: 20 }).notNull(),
-  keyHash: varchar("key_hash", { length: 64 }).notNull().unique(),
-  scopes: text("scopes").array().notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-  revokedAt: timestamp("revoked_at", { withTimezone: true }),
-  lastUsedAt: timestamp("last_used_at", { withTimezone: true }),
-  createdBy: uuid("created_by")
+  keyPrefix: text("key_prefix").notNull(),
+  keyHash: text("key_hash").notNull().unique(),
+  scopes: text("scopes", { mode: "json" }).$type<string[]>().notNull(),
+  expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  revokedAt: integer("revoked_at", { mode: "timestamp_ms" }),
+  lastUsedAt: integer("last_used_at", { mode: "timestamp_ms" }),
+  createdBy: text("created_by")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  createdAt: nowTs("created_at"),
 });
 
-export const auditLogs = pgTable(
+export const auditLogs = sqliteTable(
   "audit_logs",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    actorType: varchar("actor_type", { length: 25 }).notNull(),
-    actorId: uuid("actor_id"),
-    action: varchar("action", { length: 80 }).notNull(),
-    entityType: varchar("entity_type", { length: 50 }).notNull(),
-    entityId: uuid("entity_id"),
-    metadata: jsonb("metadata"),
-    ipAddress: inet("ip_address"),
+    id: uuidPk(),
+    actorType: text("actor_type").notNull(),
+    actorId: text("actor_id"),
+    action: text("action").notNull(),
+    entityType: text("entity_type").notNull(),
+    entityId: text("entity_id"),
+    metadata: text("metadata", { mode: "json" }).$type<Record<string, unknown>>(),
+    ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: nowTs("created_at"),
   },
   (t) => [
     check(
@@ -84,30 +86,30 @@ export const auditLogs = pgTable(
   ],
 );
 
-export const webhookSubscriptions = pgTable("webhook_subscriptions", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  clientId: uuid("client_id")
+export const webhookSubscriptions = sqliteTable("webhook_subscriptions", {
+  id: uuidPk(),
+  clientId: text("client_id")
     .notNull()
     .references(() => integrationClients.id, { onDelete: "restrict" }),
   targetUrl: text("target_url").notNull(),
-  eventTypes: text("event_types").array().notNull(),
-  signingSecret: varchar("signing_secret", { length: 128 }).notNull(),
-  isActive: boolean("is_active").notNull().default(true),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  eventTypes: text("event_types", { mode: "json" }).$type<string[]>().notNull(),
+  signingSecret: text("signing_secret").notNull(),
+  isActive: integer("is_active", { mode: "boolean" }).notNull().default(true),
+  createdAt: nowTs("created_at"),
 });
 
-export const webhookOutbox = pgTable(
+export const webhookOutbox = sqliteTable(
   "webhook_outbox",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    eventType: varchar("event_type", { length: 60 }).notNull(),
-    payload: jsonb("payload").notNull(),
-    status: varchar("status", { length: 20 }).notNull().default("PENDING"),
+    id: uuidPk(),
+    eventType: text("event_type").notNull(),
+    payload: text("payload", { mode: "json" }).$type<Record<string, unknown>>().notNull(),
+    status: text("status").notNull().default("PENDING"),
     attemptCount: integer("attempt_count").notNull().default(0),
-    nextAttemptAt: timestamp("next_attempt_at", { withTimezone: true }).notNull().defaultNow(),
+    nextAttemptAt: nowTs("next_attempt_at"),
     lastError: text("last_error"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    createdAt: nowTs("created_at"),
+    deliveredAt: integer("delivered_at", { mode: "timestamp_ms" }),
   },
   (t) => [
     check(
@@ -120,19 +122,19 @@ export const webhookOutbox = pgTable(
   ],
 );
 
-export const notificationLogs = pgTable(
+export const notificationLogs = sqliteTable(
   "notification_logs",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    studentId: uuid("student_id")
+    id: uuidPk(),
+    studentId: text("student_id")
       .notNull()
       .references(() => students.id, { onDelete: "restrict" }),
-    triggerType: varchar("trigger_type", { length: 30 }).notNull(),
-    triggerDate: date("trigger_date").notNull(),
-    channel: varchar("channel", { length: 20 }).notNull(),
-    recipient: varchar("recipient", { length: 150 }).notNull(),
-    status: varchar("status", { length: 20 }).notNull().default("SENT"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    triggerType: text("trigger_type").notNull(),
+    triggerDate: text("trigger_date").notNull(),
+    channel: text("channel").notNull(),
+    recipient: text("recipient").notNull(),
+    status: text("status").notNull().default("SENT"),
+    createdAt: nowTs("created_at"),
   },
   (t) => [
     check(

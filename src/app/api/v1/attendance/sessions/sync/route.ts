@@ -7,7 +7,7 @@ import {
 } from "@/modules/attendance/domain/clock-skew-adjuster";
 import { validateGeofence } from "@/modules/attendance/domain/geofence-validator";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 import { MAX_INTEGRATION_BATCH_SIZE } from "@/modules/integration-gateway/domain/api-key-policy";
 
 const scanEntrySchema = z.object({
@@ -55,7 +55,7 @@ export const POST = async (request: Request) => {
   const payload = parsed.data;
 
   // Local demo mode when DB/Supabase env vars are not yet configured
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     const serverNow = new Date();
     const clockSkewSeconds = computeClockSkewSeconds(
       serverNow,
@@ -78,13 +78,8 @@ export const POST = async (request: Request) => {
     });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getAuthenticatedStaffUser();
+  if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 

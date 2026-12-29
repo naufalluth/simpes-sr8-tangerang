@@ -22,7 +22,7 @@ import {
   verifyParentSessionToken,
 } from "@/modules/identity-access/domain/parent-session-token";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 import { projectProfileForParent } from "@/modules/student-profile/domain/parent-profile-projection";
 import { DEMO_STUDENTS } from "@/modules/student-registry/domain/demo-students";
 
@@ -36,7 +36,7 @@ export const GET = async (
     cookieStore.get(PARENT_SESSION_COOKIE_NAME)?.value,
   );
 
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     const demo = DEMO_STUDENTS.find((s) => s.id === studentId) ?? DEMO_STUDENTS[0];
     const projected = projectProfileForParent({
       id: demo.id,
@@ -149,13 +149,8 @@ export const GET = async (
       return NextResponse.json({ error: "FORBIDDEN_NOT_YOUR_CHILD" }, { status: 403 });
     }
   } else {
-    const supabase = await createSupabaseServerClient();
-    const {
-      data: { user },
-      error,
-    } = await supabase.auth.getUser();
-
-    if (error || !user) {
+    const user = await getAuthenticatedStaffUser();
+  if (!user) {
       return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
     }
 

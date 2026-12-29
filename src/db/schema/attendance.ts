@@ -1,20 +1,14 @@
+import crypto from "node:crypto";
 import { sql } from "drizzle-orm";
 import {
   check,
-  date,
-  doublePrecision,
   index,
   integer,
-  pgTable,
   real,
-  smallint,
+  sqliteTable,
   text,
-  time,
-  timestamp,
   uniqueIndex,
-  uuid,
-  varchar,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 import {
   academicYears,
   careGroups,
@@ -24,48 +18,56 @@ import {
 } from "./identity-access";
 import { students } from "./student-registry";
 
-export const attendanceSessions = pgTable(
+const uuidPk = () =>
+  text("id")
+    .primaryKey()
+    .$defaultFn(() => crypto.randomUUID());
+
+const nowTs = (colName: string) =>
+  integer(colName, { mode: "timestamp_ms" })
+    .notNull()
+    .$defaultFn(() => new Date());
+
+export const attendanceSessions = sqliteTable(
   "attendance_sessions",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    clientSessionId: uuid("client_session_id").notNull().unique(),
-    academicYearId: uuid("academic_year_id")
+    id: uuidPk(),
+    clientSessionId: text("client_session_id").notNull().unique(),
+    academicYearId: text("academic_year_id")
       .notNull()
       .references(() => academicYears.id, { onDelete: "restrict" }),
-    sessionType: varchar("session_type", { length: 20 }).notNull(),
-    sessionDate: date("session_date").notNull(),
-    sessionSlot: smallint("session_slot").notNull().default(1),
-    shiftCode: varchar("shift_code", { length: 10 }),
-    classroomId: uuid("classroom_id").references(() => classrooms.id, {
+    sessionType: text("session_type").notNull(),
+    sessionDate: text("session_date").notNull(),
+    sessionSlot: integer("session_slot").notNull().default(1),
+    shiftCode: text("shift_code"),
+    classroomId: text("classroom_id").references(() => classrooms.id, {
       onDelete: "restrict",
     }),
-    careGroupId: uuid("care_group_id").references(() => careGroups.id, {
+    careGroupId: text("care_group_id").references(() => careGroups.id, {
       onDelete: "restrict",
     }),
-    subjectId: uuid("subject_id").references(() => subjects.id, {
+    subjectId: text("subject_id").references(() => subjects.id, {
       onDelete: "restrict",
     }),
-    cutoffTime: time("cutoff_time"),
-    conductedBy: uuid("conducted_by")
+    cutoffTime: text("cutoff_time"),
+    conductedBy: text("conducted_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    startedAt: timestamp("started_at", { withTimezone: true }).notNull(),
-    clientSubmittedAt: timestamp("client_submitted_at", { withTimezone: true }).notNull(),
-    serverSyncedAt: timestamp("server_synced_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
+    startedAt: integer("started_at", { mode: "timestamp_ms" }).notNull(),
+    clientSubmittedAt: integer("client_submitted_at", { mode: "timestamp_ms" }).notNull(),
+    serverSyncedAt: nowTs("server_synced_at"),
     clockSkewSeconds: integer("clock_skew_seconds").notNull().default(0),
-    startLat: doublePrecision("start_lat"),
-    startLng: doublePrecision("start_lng"),
+    startLat: real("start_lat"),
+    startLng: real("start_lng"),
     startAccuracyM: real("start_accuracy_m"),
-    syncLat: doublePrecision("sync_lat"),
-    syncLng: doublePrecision("sync_lng"),
+    syncLat: real("sync_lat"),
+    syncLng: real("sync_lng"),
     syncAccuracyM: real("sync_accuracy_m"),
     distanceMeters: real("distance_meters"),
-    locationStatus: varchar("location_status", { length: 25 }).notNull(),
-    syncStatus: varchar("sync_status", { length: 25 }).notNull().default("SYNCED"),
-    voidedBy: uuid("voided_by").references(() => users.id, { onDelete: "restrict" }),
-    voidedAt: timestamp("voided_at", { withTimezone: true }),
+    locationStatus: text("location_status").notNull(),
+    syncStatus: text("sync_status").notNull().default("SYNCED"),
+    voidedBy: text("voided_by").references(() => users.id, { onDelete: "restrict" }),
+    voidedAt: integer("voided_at", { mode: "timestamp_ms" }),
     voidReason: text("void_reason"),
   },
   (t) => [
@@ -106,32 +108,32 @@ export const attendanceSessions = pgTable(
   ],
 );
 
-export const attendanceRecords = pgTable(
+export const attendanceRecords = sqliteTable(
   "attendance_records",
   {
-    id: uuid("id").defaultRandom().primaryKey(),
-    sessionId: uuid("session_id")
+    id: uuidPk(),
+    sessionId: text("session_id")
       .notNull()
       .references(() => attendanceSessions.id, { onDelete: "restrict" }),
-    clientScanId: uuid("client_scan_id").notNull().unique(),
-    studentId: uuid("student_id")
+    clientScanId: text("client_scan_id").notNull().unique(),
+    studentId: text("student_id")
       .notNull()
       .references(() => students.id, { onDelete: "restrict" }),
-    attendanceDate: date("attendance_date").notNull(),
-    sessionType: varchar("session_type", { length: 20 }).notNull(),
-    dedupScopeKey: varchar("dedup_scope_key", { length: 120 }).notNull(),
-    status: varchar("status", { length: 20 }).notNull(),
-    method: varchar("method", { length: 25 }).notNull(),
-    scannedAt: timestamp("scanned_at", { withTimezone: true }).notNull(),
+    attendanceDate: text("attendance_date").notNull(),
+    sessionType: text("session_type").notNull(),
+    dedupScopeKey: text("dedup_scope_key").notNull(),
+    status: text("status").notNull(),
+    method: text("method").notNull(),
+    scannedAt: integer("scanned_at", { mode: "timestamp_ms" }).notNull(),
     lateMinutes: integer("late_minutes").notNull().default(0),
     notes: text("notes"),
     evidenceStoragePath: text("evidence_storage_path"),
-    recordState: varchar("record_state", { length: 25 }).notNull().default("ACTIVE"),
-    recordedBy: uuid("recorded_by")
+    recordState: text("record_state").notNull().default("ACTIVE"),
+    recordedBy: text("recorded_by")
       .notNull()
       .references(() => users.id, { onDelete: "restrict" }),
-    updatedBy: uuid("updated_by").references(() => users.id, { onDelete: "restrict" }),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedBy: text("updated_by").references(() => users.id, { onDelete: "restrict" }),
+    updatedAt: nowTs("updated_at"),
   },
   (t) => [
     check(

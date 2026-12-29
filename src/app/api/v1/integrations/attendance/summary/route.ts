@@ -35,11 +35,11 @@ export const GET = async (request: Request) => {
     .select({
       studentUniqueId: students.studentUniqueId,
       fullName: students.fullName,
-      presentCount: sql<number>`count(*) filter (where ${attendanceRecords.status} = 'PRESENT')::int`,
-      lateCount: sql<number>`count(*) filter (where ${attendanceRecords.status} = 'LATE')::int`,
-      sickCount: sql<number>`count(*) filter (where ${attendanceRecords.status} = 'SICK')::int`,
-      excusedCount: sql<number>`count(*) filter (where ${attendanceRecords.status} IN ('EXCUSED', 'DISPENSATION'))::int`,
-      absentCount: sql<number>`count(*) filter (where ${attendanceRecords.status} = 'ABSENT')::int`,
+      presentCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'PRESENT' then 1 else 0 end), 0)`,
+      lateCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'LATE' then 1 else 0 end), 0)`,
+      sickCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'SICK' then 1 else 0 end), 0)`,
+      excusedCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} IN ('EXCUSED', 'DISPENSATION') then 1 else 0 end), 0)`,
+      absentCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'ABSENT' then 1 else 0 end), 0)`,
     })
     .from(attendanceRecords)
     .innerJoin(students, eq(students.id, attendanceRecords.studentId))

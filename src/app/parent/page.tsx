@@ -24,7 +24,6 @@ import { toast } from "sonner";
 import { PwaGuideModal } from "@/components/parent/pwa-guide-modal";
 import { ReportCardA4Modal } from "@/components/parent/report-card-a4-modal";
 import { useAppTheme } from "@/components/providers/app-providers";
-import { createSupabaseBrowserClient } from "@/modules/identity-access/infrastructure/supabase-browser-client";
 import type { ParentSafeStudentProfile } from "@/modules/student-profile/domain/parent-profile-projection";
 
 interface LinkedChild {
@@ -118,13 +117,7 @@ export default function ParentPortalPage() {
   }, [selectedChildId, loadChildProfile]);
 
   const handleLogout = async () => {
-    await fetch("/api/v1/auth/parent-login", { method: "DELETE" }).catch(() => null);
-    try {
-      const supabase = createSupabaseBrowserClient();
-      await supabase.auth.signOut();
-    } catch {
-      // Ignore if running in cookie-only or demo mode
-    }
+    await fetch("/api/v1/auth/logout", { method: "POST" }).catch(() => null);
     toast.success("Anda telah keluar dari Portal Orang Tua.");
     router.push("/login");
     router.refresh();

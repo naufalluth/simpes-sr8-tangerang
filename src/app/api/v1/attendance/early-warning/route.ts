@@ -5,11 +5,11 @@ import { attendanceRecords, classrooms, studentEnrollments, students } from "@/d
 import { evaluateAttendanceRisk } from "@/modules/attendance/domain/early-warning-policy";
 import { canReadStudent } from "@/modules/identity-access/domain/scope-authorizer";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 import { DEMO_STUDENTS } from "@/modules/student-registry/domain/demo-students";
 
 export const GET = async () => {
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
+  if (process.env.SIMPES_DEMO_MODE === "true") {
     return NextResponse.json({
       mode: "demo",
       windowDays: 14,
@@ -36,13 +36,8 @@ export const GET = async () => {
     });
   }
 
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getAuthenticatedStaffUser();
+  if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
@@ -63,8 +58,8 @@ export const GET = async () => {
       className: classrooms.name,
       gradeLevel: classrooms.gradeLevel,
       careGroupId: studentEnrollments.careGroupId,
-      absentCount: sql<number>`count(*) filter (where ${attendanceRecords.status} = 'ABSENT')::int`,
-      lateCount: sql<number>`count(*) filter (where ${attendanceRecords.status} = 'LATE')::int`,
+      absentCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'ABSENT' then 1 else 0 end), 0)`,
+      lateCount: sql<number>`coalesce(sum(case when ${attendanceRecords.status} = 'LATE' then 1 else 0 end), 0)`,
     })
     .from(attendanceRecords)
     .innerJoin(students, eq(students.id, attendanceRecords.studentId))

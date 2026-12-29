@@ -16,7 +16,6 @@ import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { useAppTheme } from "@/components/providers/app-providers";
-import { createSupabaseBrowserClient } from "@/modules/identity-access/infrastructure/supabase-browser-client";
 
 type LoginTab = "staff" | "parent";
 
@@ -41,15 +40,18 @@ export default function LoginPage() {
     setSubmitting(true);
 
     try {
-      const supabase = createSupabaseBrowserClient();
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim().toLowerCase(),
-        password,
+      const res = await fetch("/api/v1/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+        }),
       });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
 
-      if (error) {
-        // Generic error message to avoid leaking account existence (US-001)
-        toast.error("Email atau kata sandi tidak valid, atau akun belum aktif.");
+      if (!res.ok) {
+        toast.error(data.error ?? "Email atau kata sandi tidak valid, atau akun belum aktif.");
         return;
       }
 
@@ -57,7 +59,7 @@ export default function LoginPage() {
       router.push("/");
       router.refresh();
     } catch {
-      toast.error("Konfigurasi Supabase belum diisi pada file .env.");
+      toast.error("Gagal menghubungi server. Periksa koneksi Anda.");
     } finally {
       setSubmitting(false);
     }

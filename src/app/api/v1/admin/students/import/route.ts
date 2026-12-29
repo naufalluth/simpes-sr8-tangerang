@@ -67,7 +67,7 @@ export const POST = async (request: Request) => {
   const [classRows, groupRows, countRes] = await Promise.all([
     db.select().from(classrooms).where(eq(classrooms.academicYearId, activeYear.id)),
     db.select().from(careGroups).where(eq(careGroups.academicYearId, activeYear.id)),
-    db.select({ total: sql<number>`count(*)::int` }).from(students),
+    db.select({ total: sql<number>`count(*)` }).from(students),
   ]);
 
   const classByName = new Map(classRows.map((c) => [c.name.toUpperCase(), c.id]));

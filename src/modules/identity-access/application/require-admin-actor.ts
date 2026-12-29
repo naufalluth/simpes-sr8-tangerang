@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { loadUserAuthorizationContext } from "../infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "../infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "../infrastructure/staff-session";
 
 export type AdminAuthGuardResult =
   | { ok: true; mode: "demo"; userId: string }
@@ -8,21 +8,8 @@ export type AdminAuthGuardResult =
   | { ok: false; response: NextResponse };
 
 export const requireAdminActor = async (): Promise<AdminAuthGuardResult> => {
-  if (!process.env.DATABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_URL) {
-    return {
-      ok: true,
-      mode: "demo",
-      userId: "00000000-0000-4000-a000-000000000001",
-    };
-  }
-
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getAuthenticatedStaffUser();
+  if (!user) {
     return {
       ok: false,
       response: NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 }),

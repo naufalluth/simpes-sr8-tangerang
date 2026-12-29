@@ -1,8 +1,7 @@
-import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
-import { createSupabaseServerClient } from "@/modules/identity-access/infrastructure/supabase-server-client";
+import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 
 const signedUploadSchema = z.object({
   folder: z.enum(["evidence", "certificates", "photos"]),
@@ -17,29 +16,8 @@ export const POST = async (request: Request) => {
     return NextResponse.json({ error: "INVALID_UPLOAD_REQUEST" }, { status: 400 });
   }
 
-  const safeName = parsed.data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
-  const objectPath = `${parsed.data.folder}/${parsed.data.studentId}/${Date.now()}_${safeName}`;
-
-  if (
-    !process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    !process.env.SUPABASE_SERVICE_ROLE_KEY ||
-    !process.env.DATABASE_URL
-  ) {
-    return NextResponse.json({
-      mode: "demo",
-      storagePath: objectPath,
-      signedUploadUrl: null,
-      expiresInSeconds: 300,
-    });
-  }
-
-  const supabase = await createSupabaseServerClient();
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
+  const user = await getAuthenticatedStaffUser();
+  if (!user) {
     return NextResponse.json({ error: "UNAUTHORIZED" }, { status: 401 });
   }
 
@@ -48,28 +26,14 @@ export const POST = async (request: Request) => {
     return NextResponse.json({ error: "ACCOUNT_INACTIVE" }, { status: 401 });
   }
 
-  const adminClient = createClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL,
-    process.env.SUPABASE_SERVICE_ROLE_KEY,
-    { auth: { autoRefreshToken: false, persistSession: false } },
-  );
+  const safeName = parsed.data.fileName.replace(/[^a-zA-Z0-9._-]/g, "_");
+  const objectPath = `${parsed.data.folder}/${parsed.data.studentId}/${Date.now()}_${safeName}`;
 
-  const { data, error: signErr } = await adminClient.storage
-    .from("simpes-private")
-    .createSignedUploadUrl(objectPath);
-
-  if (signErr || !data) {
-    return NextResponse.json(
-      { error: "SIGNED_UPLOAD_FAILED", message: signErr?.message },
-      { status: 500 },
-    );
-  }
-
+  // Vendor-neutral storage path reservation (attach S3/R2/local upload handler as needed)
   return NextResponse.json({
-    mode: "live",
+    mode: "local",
     storagePath: objectPath,
-    signedUploadUrl: data.signedUrl,
-    token: data.token,
+    signedUploadUrl: null,
     expiresInSeconds: 300,
   });
 };

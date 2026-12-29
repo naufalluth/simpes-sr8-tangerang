@@ -23,3 +23,6 @@ __pycache__/
 # Logs
 *.log
 npm-debug.log*
+
+# Local SQLite database files
+data/*.db*
