@@ -1,7 +1,6 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Keep Edge-compatible: avoid importing node:crypto modules inside middleware.
 const PARENT_SESSION_COOKIE_NAME = "simpes_parent_session";
 
 const PUBLIC_PATHS = [
@@ -11,7 +10,7 @@ const PUBLIC_PATHS = [
   "/api/v1/auth/parent-login",
 ];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   if (PUBLIC_PATHS.some((path) => pathname.startsWith(path))) {
