@@ -1,0 +1,22 @@
+name: Supabase Free-Tier Keep-Alive Ping
+
+on:
+  schedule:
+    # Runs every Monday and Thursday at 01:00 UTC (08:00 WIB) to prevent 7-day inactivity pause
+    - cron: "0 1 * * 1,4"
+  workflow_dispatch:
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping SIMPES health endpoint with DB check
+        env:
+          APP_URL: ${{ secrets.SIMPES_APP_URL }}
+        run: |
+          if [ -z "$APP_URL" ]; then
+            echo "SIMPES_APP_URL secret is not set yet. Skipping keep-alive ping."
+            exit 0
+          fi
+          curl --fail --silent --show-error "${APP_URL%/}/api/v1/health?db=ping"
+          echo ""

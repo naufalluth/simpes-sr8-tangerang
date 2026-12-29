@@ -20,7 +20,8 @@ Platform ini dirancang sebagai **Core Data Hub** pengelolaan peserta didik secar
 | [docs/ERD.md](docs/ERD.md) | Entity Relationship Diagram (ERD) & rancangan lengkap 27 tabel PostgreSQL / Drizzle ORM terbagi dalam 5 *Bounded Contexts*, termasuk *Partial Unique Index* anti-duplikasi multi-petugas dan *Single Writer*. |
 | [docs/UI_UX_DESIGN.md](docs/UI_UX_DESIGN.md) | Riset UI/UX, sintesis 5 referensi Dribbble, persona lapangan SR 8, dan *Adaptive Dual-Layout*. |
 | [docs/DESIGN_GUIDE.md](docs/DESIGN_GUIDE.md) | **Development Design Guide** — Design Tokens siap pakai (Tailwind v4 + `shadcn/ui`), **Emil Kowalski Motion System** (`sonner`, `vaul`, `motion`), standar Lucide SVG (`ui-ux-pro-max`), serta Blueprint Figma. |
+| [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | Panduan Deployment Produksi (**Vercel Free + Supabase Free + GitHub Actions CI & Keep-Alive Cron** + panduan koneksi MSGC BK Lokal). |
 | [docs/prototype/index.html](docs/prototype/index.html) | Prototype HTML interaktif v1.2 (Mobile PWA & Desktop, Light/Matte Dark + 4 Accent, Lucide SVG, Vaul bottom sheet, Sonner toast stack, dan Emil Kowalski micro-interactions). |
 
 ## Status Proyek
-Saat ini proyek berada pada tahap **Spesifikasi v2.0 (Hardened & Terverifikasi)** dan siap memasuki tahap **Desain Skema Database (Drizzle ORM) & Scaffolding Fase 1A (Core Pilot)**.
+Fondasi **Fase 1A, Fase 1B, API Integration Hub, dan DevOps Deployment** telah terimplementasi dan lulus seluruh pemeriksaan (`tsc --noEmit`, 17 unit test Vitest, dan `next build` 31 route). Siap dihubungkan ke Supabase & di-deploy ke Vercel.
