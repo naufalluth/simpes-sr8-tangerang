@@ -301,6 +301,13 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 - **Acceptance Criteria**:
   - **Given** Aplikasi Kesiswaan memiliki scope `achievements:write` dan `development_notes:write`, **When** mengirim data prestasi atau catatan pembinaan melalui API *batch* (maks. 500 record), **Then** data tersimpan dengan `source_app = "app-kesiswaan"` dan tampil sebagai **Read-Only** pada Profil 360° siswa sesuai aturan visibilitas.
 
+### US-038 — Integrasi Dua-Arah Terkontrol dengan Aplikasi BK Lokal (MSGC)
+- **Prioritas**: Should Have (P1 — Fase 2)
+- **User Story**: Sebagai **Guru BK (melalui aplikasi lokal MSGC)**, saya ingin menarik master data siswa dan sinyal ketidakhadiran/keterlambatan dari SIMPES Core serta mendorong hanya ringkasan rekomendasi pembinaan non-rahasia ke Profil 360° siswa, agar data konseling rahasia tetap aman 100% di server lokal MSGC sementara Wali Kelas & Wali Asuh tetap mendapat arahan pendampingan yang relevan.
+- **Acceptance Criteria**:
+  - **Given** Admin menerbitkan API Key untuk `app-msgc-bk` dengan scope `students:read`, `attendance:read`, dan `development_notes:write`, **When** MSGC lokal memanggil `GET /api/v1/students` dan `GET /api/v1/attendance/summary` secara *outbound HTTPS* (tanpa membuka port LAN sekolah), **Then** MSGC menerima daftar siswa & rekap absensi terbaru untuk memperbarui *Priority Risk Watchlist*-nya.
+  - **Given** Guru BK di MSGC memilih satu ringkasan rekomendasi pembinaan non-rahasia untuk dibagikan, **When** MSGC memanggil `POST /api/v1/integrations/development-notes/batch` dengan `source_app = "app-msgc-bk"` dan `visibility = "INTERNAL_AUTHORITY"`, **Then** ringkasan tersebut tampil sebagai **Read-Only** di tab Catatan Perkembangan siswa bagi pihak berwenang (Wali Kelas/Wali Asuh/Wakasek), sementara isi konseling rahasia tidak pernah dikirim ke cloud.
+
 ---
 
 ## Epic 8: Portal Orang Tua / Wali Murid (Fase 3)
@@ -320,5 +327,5 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 | :--- | :--- | :--- |
 | **Fase 1A — Core Pilot (2–3 Minggu)** | `US-001`, `US-002`, `US-003`, `US-003B`, `US-005`, `US-007`, `US-008`, `US-009`, `US-010`, `US-011`, `US-012`, `US-012B`, `US-012C`, `US-012D`, `US-013`, `US-015`, `US-017` *(CSV)*, `US-018`, `US-019`, `US-028` | Fondasi RBAC + *Read/Write Scope* (8 kelas, 3 shift Wali Asuh & *Substitute Shift*), Master Siswa + `qr_token` acak + revoke kartu hilang + cetak client-side, PWA Scanner (*Data Minimization* + *Auto-Wipe*) + *Manual Fallback* + *Partial Success Batch Sync* + Geofencing Soft-Flag, Rekap CSV, Profil Umum & Dashboard Harian. |
 | **Fase 1B — Penyempurnaan MVP** | `US-006`, `US-012E`, `US-014`, `US-016`, `US-017` *(PDF)*, `US-033` | Sesi khusus Guru Mapel, Upload bukti S/I dengan *signed URL*, Void/Koreksi sesi salah pilih, Tahun Ajaran & Kenaikan Kelas, Ekspor PDF. |
-| **Fase 2 — Profil 360°, API Hub & Analitik** | `US-004`, `US-020`, `US-021`, `US-022`, `US-023`, `US-024`, `US-025`, `US-026`, `US-029`, `US-030`, `US-031`, `US-032`, `US-035`, `US-036`, `US-037` | Matriks Izin Dinamis, Prestasi, Nilai Rapor, Catatan Perkembangan & Privasi BK, **API Integration Hub (Rate Limit + Single Writer)**, Dashboard Wakasek & *Early Warning* BK, Audit Log. |
+| **Fase 2 — Profil 360°, API Hub & Analitik** | `US-004`, `US-020`, `US-021`, `US-022`, `US-023`, `US-024`, `US-025`, `US-026`, `US-029`, `US-030`, `US-031`, `US-032`, `US-035`, `US-036`, `US-037`, `US-038` | Matriks Izin Dinamis, Prestasi, Nilai Rapor, Catatan Perkembangan & Privasi BK, **API Integration Hub (MSGC BK Lokal, Kurikulum & Kesiswaan — Rate Limit + Single Writer)**, Dashboard Wakasek & *Early Warning* BK, Audit Log. |
 | **Fase 3 — Portal Orang Tua & Pengayaan** | `US-027`, `US-034` + Pengembangan lanjutan (Webhook Asinkron Outbox, Notifikasi Otomatis, Integrasi Dokumen SR 8) | Portal Orang Tua (*read-only* anaknya sendiri), kolaborasi tindak lanjut, webhook asinkron, notifikasi otomatis, integrasi eksternal. |

@@ -158,16 +158,17 @@ Halaman profil siswa menampilkan tab/bagian terstruktur sesuai hak akses penggun
 - **FR-4.4 Manajemen Tahun Ajaran & Kenaikan Kelas**: Mendukung pergantian semester/tahun ajaran tanpa menghapus riwayat absensi, rapor, dan catatan tahun sebelumnya.
 - **FR-4.5 Audit Log**: Mencatat secara otomatis aktivitas kritis (login gagal, perubahan hak akses, perubahan data profil/nilai/absensi, ekspor data, akses catatan sensitif, serta pemanggilan API integrasi dari aplikasi eksternal).
 - **FR-4.6 Manajemen Aplikasi Terhubung & API Key (*Integration Hub*)**:
-  - Admin dapat mendaftarkan aplikasi eksternal resmi sekolah (misalnya: `Aplikasi Kurikulum / E-Rapor`, `Aplikasi Kesiswaan`, `Aplikasi Homevisit`).
-  - Menerbitkan **API Key ber-scope terbatas** (misal `app-kurikulum` hanya memiliki izin `students:read`, `attendance:read`, `report_cards:write`; tidak pernah bisa mengakses catatan konseling rahasia BK).
+  - Admin dapat mendaftarkan aplikasi eksternal/lokal resmi sekolah (misalnya: `MSGC — Aplikasi BK Lokal`, `Aplikasi Kurikulum / E-Rapor`, `Aplikasi Kesiswaan`).
+  - Menerbitkan **API Key ber-scope terbatas** (misal `app-msgc-bk` → `students:read`, `attendance:read`, `development_notes:write`; `app-kurikulum` → `students:read`, `attendance:read`, `report_cards:write`).
   - Fitur *rotate* dan *revoke* API Key kapan saja serta pemantauan log permintaan API per aplikasi.
 
-### 4.6 Modul 6 — API Integrasi Antar-Aplikasi (Eksternal)
-- **FR-6.1 Sinkronisasi Master & Absensi (*Pull API*)**: Aplikasi eksternal berizin dapat menarik daftar siswa, kelas, kelompok asuh, dan rekap absensi menggunakan filter perubahan terbaru (`updated_since`) dengan *cursor pagination* agar hemat bandwidth dan *invocations*.
+### 4.6 Modul 6 — API Integrasi Antar-Aplikasi (Eksternal & Lokal)
+- **FR-6.1 Sinkronisasi Master & Absensi (*Pull API*)**: Aplikasi satelit berizin (termasuk **MSGC lokal**) dapat menarik daftar siswa, kelas, kelompok asuh, dan rekap absensi menggunakan filter perubahan terbaru (`updated_since`) dengan *cursor pagination*. Khusus untuk aplikasi lokal seperti MSGC (di dalam LAN sekolah), seluruh koneksi dilakukan **outbound dari lokal ke cloud SIMPES** sehingga tidak perlu membuka port publik di jaringan sekolah.
 - **FR-6.2 Pengiriman Data Massal & Aturan *Single Writer* (*Batch Push API*)**:
+  - **MSGC (Aplikasi BK Lokal)** dapat mendorong **ringkasan rekomendasi pembinaan non-rahasia** (yang dipilih eksplisit oleh Guru BK untuk dibagikan) ke Profil 360° siswa dengan `source_app = "app-msgc-bk"`. Seluruh detail konseling rahasia, asesmen AKPD/DCM, dan kotak curhat tetap berada 100% di server lokal MSGC (*Privacy by Architecture*).
   - Aplikasi Wakasek Kurikulum dapat mengirim ringkasan **Nilai Rapor** secara *batch* (maks. 500 record/request, idempotent menggunakan `source_app` + `external_ref_id`).
   - Aplikasi Wakasek Kesiswaan dapat mengirim data **Prestasi** atau **Catatan Pembinaan Kesiswaan** secara *batch* agar otomatis tampil di Profil 360° siswa.
-  - **Aturan *Single Writer* (Anti *Split-Brain*)**: Record yang memiliki `source_app != 'simpes-core'` bersifat **Read-Only di UI SIMPES Core** dengan label asal aplikasi (*"Sumber: Aplikasi Kurikulum — ubah di aplikasi asal"*).
+  - **Aturan *Single Writer* (Anti *Split-Brain*)**: Record yang memiliki `source_app != 'simpes-core'` bersifat **Read-Only di UI SIMPES Core** dengan label asal aplikasi (*"Sumber: MSGC BK / Aplikasi Kurikulum — ubah di aplikasi asal"*).
 - **FR-6.3 Rate Limiting & Webhook Asinkron**:
   - Setiap API Key dibatasi kuota (*rate limit*, misal 60 request/menit) untuk melindungi kuota serverless gratis dari bug *looping* di aplikasi satelit.
   - Webhook event (`student.created`, `student.status_changed`, `attendance.session.synced`) bersifat **opsional lanjutan** dan wajib menggunakan pola **Transactional Outbox + antrean asinkron** (tidak pernah dijalankan secara *blocking* di dalam request absensi).

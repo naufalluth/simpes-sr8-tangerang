@@ -114,31 +114,38 @@ Agar web utama SIMPES SR 8 tidak *overload* dengan semua proses bisnis unit seko
 
 ```mermaid
 flowchart LR
-    subgraph Satelit["Aplikasi Pendamping (Unit Kerja)"]
+    subgraph Satelit["Aplikasi Pendamping (Cloud / Lokal LAN Sekolah)"]
+        MSGC["MSGC — App BK Lokal\n(Self-Hosted SQLite + AI\nData Rahasia BK tetap Lokal)"]
         KUR["App Wakasek Kurikulum\n(E-Rapor, Mapel, Jadwal)"]
         KES["App Wakasek Kesiswaan\n(Lomba, Ekskul, Pembinaan)"]
-        HV["App Pendukung Lain\n(Homevisit / Asrama)"]
     end
 
     subgraph Core["SIMPES SR 8 Core Hub (Vercel + Next.js + Drizzle)"]
         GW["API Gateway /api/v1\n(Scoped API Key + Rate Limit)"]
         CORE_MOD["Master Siswa, ID Unik,\nAbsensi Batch, Profil 360°, RBAC"]
-        WH["Outgoing Webhooks\n(HMAC Signed Events)"]
+        WH["Outgoing Webhooks\n(Opsional Fase 3 / Outbox)"]
     end
 
     DB[("PostgreSQL\n(Supabase / Neon)")]
 
+    MSGC <-->|"Outbound HTTPS saja!\nPull: Siswa & Absensi\nPush: Ringkasan Rekomendasi Non-Rahasia"| GW
     KUR <-->|"Pull: Siswa & Absensi\nPush: Batch Nilai Rapor"| GW
     KES <-->|"Pull: Siswa & Absensi\nPush: Batch Prestasi & Pembinaan"| GW
-    HV <-->|"Pull: Profil Umum\nPush: Ringkasan Homevisit"| GW
     GW <--> CORE_MOD
     CORE_MOD <--> DB
     CORE_MOD --> WH
-    WH -.->|"Event: student.updated\nattendance.synced"| Satelit
+    WH -.->|"Event (hanya untuk app cloud)"| KUR
 ```
 
-### 6.1 Keamanan, *Single Writer* & Isolasi API Integrasi
-- **Scoped Machine-to-Machine API Key**: Disimpan sebagai hash **SHA-256** dengan izin granular (`app-kurikulum` → `students:read`, `classes:read`, `attendance:read`, `report_cards:write`; `app-kesiswaan` → `students:read`, `attendance:read`, `achievements:write`, `development_notes:write`). Catatan `Rahasia BK` **tidak diekspos** melalui API integrasi eksternal.
+### 6.1 Keamanan, *Single Writer*, *Local-Initiated Sync* (MSGC) & Isolasi API
+- **Scoped Machine-to-Machine API Key**: Disimpan sebagai hash **SHA-256** dengan izin granular:
+  - `app-msgc-bk` → `students:read`, `classes:read`, `attendance:read`, `development_notes:write`
+  - `app-kurikulum` → `students:read`, `classes:read`, `attendance:read`, `report_cards:write`
+  - `app-kesiswaan` → `students:read`, `attendance:read`, `achievements:write`, `development_notes:write`
+- **Arsitektur Integrasi MSGC (Self-Hosted Lokal → Cloud)**:
+  - **Zero Inbound Port Exposure**: Karena MSGC berjalan di jaringan lokal sekolah (Docker/SQLite), SIMPES Cloud **tidak pernah** menghubungi MSGC. Semua sinkronisasi diinisiasi secara *outbound HTTPS* dari MSGC ke `/api/v1/...` (terjadwal atau tombol 1-klik *"Sinkronkan dengan SIMPES"*).
+  - **Privacy by Architecture**: Data sensitif BK (sesi konseling, asesmen AKPD/DCM, kotak curhat/perundungan) tetap 100% di SQLite lokal MSGC. Hanya ringkasan rekomendasi pembinaan non-rahasia yang disetujui Guru BK yang dikirim ke SIMPES Core.
+  - **Pemetaan Identitas Siswa**: Pencocokan data siswa antara MSGC dan SIMPES Core menggunakan `student_unique_id` (dan/atau `nisn`) sebagai kunci eksternal bersama.
 - **Rate Limiting & Batch Cap**: Maksimal **60 request/menit per API Key** (sliding window) dan maksimal **500 record per batch request** (`413 Payload Too Large` jika melebihi).
 - **Aturan *Single Writer* (Anti *Split-Brain*)**: Tabel `report_cards`, `achievements`, dan `development_notes` menyimpan `source_app` dan `external_ref_id`. Record dengan `source_app != 'simpes-core'` otomatis bersifat **Read-Only di UI SIMPES Core** (perubahan wajib dilakukan di aplikasi asal lalu di-sync ulang).
 
