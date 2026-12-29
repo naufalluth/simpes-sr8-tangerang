@@ -13,6 +13,7 @@ import {
   studentEnrollments,
   studentQrCards,
   students,
+  subjects,
   userRoles,
   users,
 } from "./schema";
@@ -146,6 +147,23 @@ const runSeed = async () => {
         issuedBy: data.adminId,
       })),
     )
+    .onConflictDoNothing();
+
+  // 5b. 10 Core SMP Subjects (idempotent)
+  await db
+    .insert(subjects)
+    .values([
+      { code: "PAI", name: "Pendidikan Agama & Budi Pekerti", isActive: true },
+      { code: "PPKN", name: "Pendidikan Pancasila", isActive: true },
+      { code: "BIND", name: "Bahasa Indonesia", isActive: true },
+      { code: "MTK", name: "Matematika", isActive: true },
+      { code: "IPA", name: "Ilmu Pengetahuan Alam", isActive: true },
+      { code: "IPS", name: "Ilmu Pengetahuan Sosial", isActive: true },
+      { code: "BING", name: "Bahasa Inggris", isActive: true },
+      { code: "PJOK", name: "Pendidikan Jasmani, Olahraga & Kesehatan", isActive: true },
+      { code: "INF", name: "Informatika", isActive: true },
+      { code: "SBK", name: "Seni Budaya & Prakarya", isActive: true },
+    ])
     .onConflictDoNothing();
 
   // 6. Registered Satellite Apps (inactive until Admin issues API keys)

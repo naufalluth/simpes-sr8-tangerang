@@ -14,12 +14,13 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import {
   AddAchievementDrawer,
   AddDevelopmentNoteDrawer,
 } from "@/components/student-profile/profile-entry-drawers";
+import { ReportCardEditorDrawer } from "@/components/student-profile/report-card-editor-drawer";
 import {
   AddHealthRecordDrawer,
   EditSchoolProfileDrawer,
@@ -83,6 +84,7 @@ export default function StudentProfile360Page() {
   const [noteDrawerOpen, setNoteDrawerOpen] = useState(false);
   const [healthDrawerOpen, setHealthDrawerOpen] = useState(false);
   const [schoolProfileDrawerOpen, setSchoolProfileDrawerOpen] = useState(false);
+  const [reportCardDrawerOpen, setReportCardDrawerOpen] = useState(false);
   const [healthRecords, setHealthRecords] = useState<HealthRecordItem[]>([]);
 
   const handleCycleFollowUp = async (
@@ -126,27 +128,28 @@ export default function StudentProfile360Page() {
     toast.success(`Status tindak lanjut diubah menjadi ${nextStatus}.`);
   };
 
-  useEffect(() => {
-    const loadProfile = async () => {
-      const res = await fetch(`/api/v1/students/${params.id}`);
-      if (res.status === 403) {
-        setErrorMsg("Anda tidak memiliki otoritas untuk mengakses profil peserta didik ini.");
-        return;
-      }
-      if (!res.ok) {
-        setErrorMsg("Profil peserta didik tidak ditemukan.");
-        return;
-      }
-      const data = (await res.json()) as { profile: StudentProfileData };
-      setProfile(data.profile);
-      const uksRes = await fetch(`/api/v1/students/${params.id}/health-records`);
-      if (uksRes.ok) {
-        const uksData = (await uksRes.json()) as { records: HealthRecordItem[] };
-        setHealthRecords(uksData.records);
-      }
-    };
-    loadProfile();
+  const loadProfile = useCallback(async () => {
+    const res = await fetch(`/api/v1/students/${params.id}`);
+    if (res.status === 403) {
+      setErrorMsg("Anda tidak memiliki otoritas untuk mengakses profil peserta didik ini.");
+      return;
+    }
+    if (!res.ok) {
+      setErrorMsg("Profil peserta didik tidak ditemukan.");
+      return;
+    }
+    const data = (await res.json()) as { profile: StudentProfileData };
+    setProfile(data.profile);
+    const uksRes = await fetch(`/api/v1/students/${params.id}/health-records`);
+    if (uksRes.ok) {
+      const uksData = (await uksRes.json()) as { records: HealthRecordItem[] };
+      setHealthRecords(uksData.records);
+    }
   }, [params.id]);
+
+  useEffect(() => {
+    loadProfile();
+  }, [loadProfile]);
 
   if (errorMsg) {
     return (
@@ -359,8 +362,19 @@ export default function StudentProfile360Page() {
                   </p>
                 </div>
               </div>
-              <div className="px-3 py-1 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-default)] text-xs font-semibold font-mono-tabular">
-                Rata-rata: {profile.reportCard.averageScore}
+              <div className="flex items-center gap-2 shrink-0">
+                <div className="px-3 py-1 rounded-full bg-[var(--bg-canvas)] border border-[var(--border-default)] text-xs font-semibold font-mono-tabular">
+                  Rata-rata: {profile.reportCard.averageScore}
+                </div>
+                {canMutateRecordInSimpesCore(profile.reportCard.sourceApp) ? (
+                  <button
+                    type="button"
+                    onClick={() => setReportCardDrawerOpen(true)}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-95 transition-transform"
+                  >
+                    <Plus className="w-3.5 h-3.5" /> Kelola Rapor
+                  </button>
+                ) : null}
               </div>
             </div>
 
@@ -660,6 +674,13 @@ export default function StudentProfile360Page() {
         studentId={profile.id}
         open={schoolProfileDrawerOpen}
         onClose={() => setSchoolProfileDrawerOpen(false)}
+      />
+
+      <ReportCardEditorDrawer
+        studentId={profile.id}
+        open={reportCardDrawerOpen}
+        onClose={() => setReportCardDrawerOpen(false)}
+        onSaved={loadProfile}
       />
     </div>
   );

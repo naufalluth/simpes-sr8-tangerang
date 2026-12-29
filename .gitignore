@@ -26,3 +26,4 @@ npm-debug.log*
 
 # Local SQLite database files
 data/*.db*
+data/backups/
