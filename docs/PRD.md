@@ -5,9 +5,9 @@
 | :--- | :--- |
 | **Nama Produk (Sementara)** | SIMPES SR 8 (Sistem Informasi Manajemen Peserta Didik & Sekolah) |
 | **Instansi Target** | Sekolah Rakyat 8 Kabupaten Tangerang |
-| **Versi Dokumen** | v1.2 (Core Hub & API-First untuk Ekosistem Aplikasi SR 8) |
+| **Versi Dokumen** | v2.0 (Hardened — Siap Desain Skema & Implementasi) |
 | **Tanggal** | 29 Desember 2026 |
-| **Status** | Terverifikasi Stakeholder (Siap Desain Skema & Scaffolding) |
+| **Status** | Hardened & Siap Implementasi (Fase 1A Pilot) |
 
 ---
 
@@ -34,7 +34,12 @@ Menyediakan **platform inti (*Core Hub* / *Single Source of Truth*)** bagi profi
 
 ---
 
-## 2. Tujuan Produk & Metrik Keberhasilan (KPI)
+## 2. Tujuan Produk, North Star Metric & KPI
+
+### 2.1 North Star Metric
+> **Persentase sesi kehadiran harian & shift asrama yang tersinkronisasi lengkap dalam ≤ 30 menit setelah jam sesi berakhir** (Target Pilot Fase 1A: **≥ 90%**, Target Stabil: **≥ 95%**).
+
+### 2.2 Metrik Keberhasilan Pendukung (KPI)
 
 | Tujuan | Metrik Keberhasilan (KPI) | Target Awal (MVP) |
 | :--- | :--- | :--- |
@@ -59,7 +64,7 @@ Sistem menerapkan **dua lapis kontrol akses** yang seluruhnya dapat dikonfiguras
 | Peran | Deskripsi Tanggung Jawab | Lingkup Data Default (*Data Scope*) |
 | :--- | :--- | :--- |
 | **Admin** | Pengelola sistem, akun pengguna, konfigurasi peran/izin, penugasan otoritas data, master data siswa, pencetakan kartu barcode, dan pemantauan audit log. | Seluruh sistem (namun akses ke isi catatan konseling rahasia BK disarankan dibatasi/diaudit ketat sesuai kebijakan sekolah). |
-| **Wali Asuh** | Pendamping pengasuhan/keseharian/asrama peserta didik pada kelompok asuh tertentu dengan pola kerja **3 shift bergantian** (1 Wali Asuh : 8 siswa per shift). | Hanya siswa dalam **kelompok asuh** & **jadwal shift** yang ditugaskan oleh Admin. |
+| **Wali Asuh** | Pendamping pengasuhan/keseharian/asrama peserta didik pada kelompok asuh tertentu dengan pola kerja **3 shift bergantian** (1 Wali Asuh : 8 siswa per shift). | **Read Scope**: seluruh siswa dalam kelompok asuhnya (termasuk catatan lintas shift untuk serah terima/*handover*). **Write/Session Scope**: hanya pada jadwal shift tugasnya (atau shift pengganti sementara yang disetujui Admin). |
 | **Wali Kelas** | Penanggung jawab administrasi, kehadiran, nilai rapor, dan pembinaan siswa dalam satu rombongan belajar (kelas). | Hanya siswa di **kelas** yang diampunya pada tahun ajaran aktif. |
 | **Guru Mapel** | Pengajar mata pelajaran tertentu pada satu atau lebih kelas. | Hanya siswa di **kelas & mata pelajaran** yang ditugaskan oleh Admin. |
 | **Guru BK** | Pembimbing konseling, pemantau kesejahteraan psikososial, perilaku, dan deteksi dini masalah kehadiran siswa. | Siswa pada **tingkat/kelas binaan** (atau seluruh siswa jika ditugaskan oleh Admin). |
@@ -88,30 +93,33 @@ Keterangan: `C` = Create, `R` = Read, `U` = Update, `D` = Delete, `E` = Export, 
 ## 4. Kebutuhan Fungsional (Functional Requirements)
 
 ### 4.1 Modul 1 — Identitas Unik & QR/Barcode Peserta Didik
-- **FR-1.1 Generasi ID Unik Otomatis**: Setiap peserta didik yang didaftarkan mendapatkan `student_unique_id` permanen dan unik secara global di dalam platform (contoh format: `SR8-2026-0001`), terpisah dari NIS/NISN agar tetap konsisten apabila NIS/NISN belum terbit atau berubah.
-- **FR-1.2 Pembuatan QR Code (Utama) & Barcode**: Karena pemindaian dilakukan melalui **kamera HP masing-masing petugas**, format utama yang digunakan adalah **QR Code** (lebih cepat terbaca kamera HP di berbagai sudut/pencahayaan dan memiliki *error correction* bila kartu lecet). Teks ID Unik tetap dicetak di bawah QR Code sebagai fallback input manual.
-- **FR-1.3 Cetak Kartu Absensi / Pelajar**: Admin dapat mencetak kartu QR/barcode secara satuan maupun massal (per kelas/kelompok asuh) dalam format siap cetak (PDF) yang menampilkan foto siswa, nama, ID Unik, dan QR Code.
-- **FR-1.4 Penggantian & Invalidasi Kartu**: Apabila kartu siswa hilang atau rusak, Admin dapat menerbitkan ulang kartu. Token QR lama dapat dinonaktifkan (*revoke*) untuk mencegah penyalahgunaan.
+- **FR-1.1 Generasi ID Unik & QR Token Terpisah**: Setiap peserta didik mendapatkan dua pengenal permanen:
+  1. `student_unique_id` (format terbaca manusia, misal `SR8-2026-0001`) untuk pencarian & tampilan cetak.
+  2. `qr_token` (string acak 128-bit / UUIDv4 *opaque*, tidak berurutan dan tidak dapat ditebak) yang disematkan pada gambar QR Code untuk mencegah pemalsuan kartu (*titip absen*).
+- **FR-1.2 Pembuatan QR Code (Utama)**: Karena pemindaian dilakukan melalui **kamera HP masing-masing petugas**, format utama adalah **QR Code** dari `qr_token` dengan *error correction* level M/Q. Teks `student_unique_id` dicetak di bawah QR sebagai referensi visual.
+- **FR-1.3 Cetak Kartu Absensi / Pelajar (Client-Side Print)**: Admin dapat mencetak kartu QR satuan maupun massal (200 siswa / per kelas / per kelompok asuh) menggunakan **tata letak cetak sisi klien (*client-side vector print* `@page` + QR SVG / `pdf-lib` client)** sehingga bebas dari batas timeout serverless dan menghasilkan QR tajam siap cetak.
+- **FR-1.4 Penggantian & Invalidasi Kartu**: Apabila kartu siswa hilang atau rusak, Admin dapat menerbitkan ulang `qr_token` baru dan menonaktifkan (*revoke*) `qr_token` lama secara instan tanpa mengubah `student_unique_id`.
 
 ### 4.2 Modul 2 — Sistem Absensi Berbasis QR/Barcode (*Offline-First Session Batch Sync* & Geofencing)
-- **FR-2.1 Pemindaian Kamera HP Secara Lokal (Zero API Hit per Scan)**:
-  - Saat petugas membuka sesi absensi, perangkat (PWA) memanfaatkan *cache* lokal daftar siswa dalam lingkup otoritasnya (**IndexedDB**).
-  - Setiap kali QR Code siswa dipindai melalui kamera HP, validasi identitas, tampilan nama/foto siswa, dan pencatatan waktu scan dilakukan **100% lokal di perangkat** (< 100 ms, tanpa menembak API satu per satu).
-- **FR-2.2 Pengemasan Sesi & Sinkronisasi Massal (*Session Batch Sync*)**:
-  - Seluruh hasil scan dalam satu sesi disimpan sementara sebagai draf sesi di IndexedDB perangkat (aman meski browser tertutup/refresh).
-  - Ketika sesi selesai, petugas menekan **"Selesaikan & Sinkronkan Sesi"** untuk mengirim seluruh paket data sesi dalam **1 permintaan API batch** ke server.
-  - Setiap entri scan membawa `client_scan_id` (UUID *idempotency key*) dan `scanned_at` agar sinkronisasi ulang (*retry*) tidak pernah menimbulkan duplikasi data.
-- **FR-2.3 Validasi Lokasi (*Geofencing* Area Sekolah)**:
-  - Saat petugas memulai sesi dan/atau mengirim sinkronisasi, aplikasi mengambil koordinat GPS perangkat (`Geolocation API`) dan memvalidasinya di server terhadap titik koordinat pusat SR 8 Kabupaten Tangerang dalam radius yang dapat diatur Admin (**default 100–300 meter**).
-  - Menyediakan toleransi akurasi GPS (*GPS accuracy radius*) untuk kondisi dalam ruangan/asrama serta penandaan status (`VALID` / `OUT_OF_RANGE_FLAGGED`) agar operasional tidak terblokir total saat sinyal GPS meleset, namun tetap teraudit oleh Admin/Wakasek.
-- **FR-2.4 Jenis Sesi Absensi & Shift Wali Asuh**: Mendukung konteks absensi:
-  - **Absensi Harian Sekolah** (Masuk & Pulang).
-  - **Absensi Mata Pelajaran / Kelas** (oleh Guru Mapel).
-  - **Absensi Pengasuhan / Asrama per Shift** (Shift 1, Shift 2, Shift 3 oleh Wali Asuh pada kelompok 8 siswa asuhannya).
-- **FR-2.5 Aturan Status, Anti-Duplikasi & Koreksi Manual**:
-  - Sistem otomatis menandai **Hadir** atau **Terlambat** berdasarkan jam batas sesi dan mencegah *double scan* pada sesi yang sama di sisi lokal maupun server.
-  - Petugas berwenang dapat menandai status **Sakit (S)**, **Izin (I)**, **Dispensasi (D)**, atau **Alpha (A)** beserta alasan dan lampiran bukti sebelum atau sesudah sinkronisasi sesi.
-- **FR-2.6 Rekapitulasi & Ekspor**: Rekap absensi harian, mingguan, bulanan, per shift, dan per semester yang dapat difilter sesuai otoritas dan diekspor ke **CSV/Excel** dan **PDF**.
+- **FR-2.1 Pemindaian Kamera HP Secara Lokal (Zero API Hit per Scan & Data Minimization)**:
+  - Saat petugas membuka sesi absensi, perangkat (PWA) memanfaatkan *cache* lokal daftar siswa dalam lingkup otoritasnya (**IndexedDB**) dengan prinsip **minimisasi data**: hanya menyimpan `student_id`, `qr_token`, `short_name`, `class_name`, dan `care_group_id` (**tanpa** data keluarga, alamat, catatan BK, ataupun foto siswa di storage lokal; antarmuka scan offline menampilkan inisial/avatar warna).
+  - Seluruh cache IndexedDB wajib **terhapus otomatis (*auto-wipe*)** saat pengguna logout atau saat server mengembalikan `401 Unauthorized` (akun dinonaktifkan).
+  - Setiap scan QR divalidasi lokal (< 100 ms) tanpa hit API satu per satu.
+- **FR-2.2 Pengemasan Sesi, *Partial Success Sync* & Pengingat Akhir Shift**:
+  - Hasil scan disimpan sebagai draf persisten di IndexedDB. Banner pengingat mencolok tampil bila ada sesi yang belum disinkronkan (*End-of-Shift Sync Reminder*).
+  - Saat petugas menekan **"Selesaikan & Sinkronkan Sesi"**, seluruh paket dikirim dalam **1 permintaan API batch** berisi `client_scan_id` (UUID *idempotency key*), `scanned_at`, dan `client_submitted_at` (untuk koreksi *clock skew*).
+  - **Partial Success Handling**: Jika di dalam 1 batch terdapat entri bermasalah (misal kartu siswa sudah di-revoke atau siswa berstatus `Mutasi`), server tetap menyimpan seluruh entri valid dan mengembalikan daftar entri yang ditolak beserta alasannya (`rejected_items`) agar tidak menggagalkan satu sesi penuh.
+- **FR-2.3 Fallback Manual Check-in (Siswa Lupa/Tidak Membawa Kartu)**:
+  - Dalam mode offline sesi yang sama, petugas dapat memilih siswa dari daftar lokal lalu menandainya `Hadir (Tanpa Kartu)` (`method = MANUAL_FALLBACK`) lengkap dengan keterangan singkat, agar antrean absensi tetap berjalan lancar.
+- **FR-2.4 Validasi Lokasi (*Geofencing* Area Sekolah)**:
+  - Mengambil koordinat GPS hanya 2x per sesi (saat buka sesi & saat kirim sync) dan divalidasi server-side (Haversine) terhadap koordinat SR 8 Kabupaten Tangerang (**radius 100–300 meter**, dikonfigurasi Admin).
+  - Mendukung mode **Soft Flag** (*default* untuk toleransi sinyal GPS indoor/asrama: data tersimpan dengan tanda `OUT_OF_RANGE_FLAGGED`) dan mode **Strict Block**.
+- **FR-2.5 Jenis Sesi Absensi, Shift Wali Asuh & Pembatalan Sesi**:
+  - Mendukung: **Absensi Harian Sekolah**, **Absensi Mata Pelajaran**, dan **Absensi Pengasuhan/Asrama per Shift** (Shift 1/2/3).
+  - Mendukung fitur **Void / Koreksi Metadata Sesi** (tercatat di Audit Log) apabila petugas salah memilih shift/kelas dan terlanjur melakukan sync.
+- **FR-2.6 Aturan Status, Anti-Duplikasi, Koreksi Manual & Rekap Ekspor**:
+  - Deteksi otomatis `Hadir` / `Terlambat` dan pencegahan *double scan* di sisi lokal maupun server.
+  - Pencatatan `Sakit (S)`, `Izin (I)`, `Dispensasi (D)`, `Alpha (A)` dengan keterangan (serta unggahan bukti pada Fase 1B), rekap terfilter sesuai otoritas, dan ekspor CSV/Excel (Fase 1A) serta PDF (Fase 1B).
 
 ### 4.3 Modul 3 — Profil Lengkap Peserta Didik (*Student 360° Profile*)
 Halaman profil siswa menampilkan tab/bagian terstruktur sesuai hak akses pengguna yang login:
@@ -139,13 +147,14 @@ Halaman profil siswa menampilkan tab/bagian terstruktur sesuai hak akses penggun
 ### 4.4 Modul 4 — Panel Admin & Pengaturan Otoritas Dinamis
 - **FR-4.1 Manajemen Pengguna**: Membuat, mengedit, menonaktifkan akun staf, menetapkan satu atau lebih peran, serta fitur reset kata sandi.
 - **FR-4.2 Konfigurasi Matriks Izin (*Permission Matrix*)**: Admin dapat mengaktifkan atau menonaktifkan izin spesifik per peran (misal: mengatur apakah Wali Asuh boleh melihat Nilai Rapor atau tidak, atau apakah Wakasek Kesiswaan boleh mengedit data prestasi).
-- **FR-4.3 Manajemen Penugasan Otoritas Data (*Scope Mapping*)**:
-  - Memetakan **Wali Asuh ↔ Kelompok Asuh (8 siswa) + Shift (Shift 1 / 2 / 3)**.
+- **FR-4.3 Manajemen Penugasan Otoritas Data (*Scope Mapping* & Pengganti Shift)**:
+  - Memetakan **Wali Asuh ↔ Kelompok Asuh (8 siswa) + Shift (Shift 1 / 2 / 3)** dengan pemisahan *Read Scope* (kontinuitas lintas shift) vs *Write Scope* (sesuai jadwal shift).
+  - Mendukung **Penugasan Wali Asuh Pengganti Sementara (*Substitute Shift*)** berbatas tanggal/shift apabila Wali Asuh utama berhalangan mendadak.
   - Memetakan **Wali Kelas ↔ Kelas** per tahun ajaran.
   - Memetakan **Guru Mapel ↔ Kelas & Mata Pelajaran**.
   - Memetakan **Guru BK ↔ Kelas/Tingkat/Siswa Binaan**.
   - Memetakan **Wakasek Kurikulum & Wakasek Kesiswaan ↔ Lingkup Sekolah**.
-  - Mengatur **Koordinat & Radius Geofencing Sekolah** (100–300 meter) serta kebijakan validasi lokasi (*strict* vs *flagged*).
+  - Mengatur **Koordinat & Radius Geofencing Sekolah** (100–300 meter) serta kebijakan validasi lokasi (*Soft Flag* vs *Strict Block*).
 - **FR-4.4 Manajemen Tahun Ajaran & Kenaikan Kelas**: Mendukung pergantian semester/tahun ajaran tanpa menghapus riwayat absensi, rapor, dan catatan tahun sebelumnya.
 - **FR-4.5 Audit Log**: Mencatat secara otomatis aktivitas kritis (login gagal, perubahan hak akses, perubahan data profil/nilai/absensi, ekspor data, akses catatan sensitif, serta pemanggilan API integrasi dari aplikasi eksternal).
 - **FR-4.6 Manajemen Aplikasi Terhubung & API Key (*Integration Hub*)**:
@@ -154,11 +163,14 @@ Halaman profil siswa menampilkan tab/bagian terstruktur sesuai hak akses penggun
   - Fitur *rotate* dan *revoke* API Key kapan saja serta pemantauan log permintaan API per aplikasi.
 
 ### 4.6 Modul 6 — API Integrasi Antar-Aplikasi (Eksternal)
-- **FR-6.1 Sinkronisasi Master & Absensi (*Pull API*)**: Aplikasi eksternal berizin dapat menarik daftar siswa, kelas, kelompok asuh, dan rekap absensi menggunakan filter perubahan terbaru (`updated_since`) agar hemat bandwidth dan *invocations*.
-- **FR-6.2 Pengiriman Data Massal dari Aplikasi Pendamping (*Batch Push API*)**:
-  - Aplikasi Wakasek Kurikulum dapat mengirim ringkasan **Nilai Rapor** per kelas/semester secara *batch* (idempotent menggunakan `source_app` + `external_ref_id`).
+- **FR-6.1 Sinkronisasi Master & Absensi (*Pull API*)**: Aplikasi eksternal berizin dapat menarik daftar siswa, kelas, kelompok asuh, dan rekap absensi menggunakan filter perubahan terbaru (`updated_since`) dengan *cursor pagination* agar hemat bandwidth dan *invocations*.
+- **FR-6.2 Pengiriman Data Massal & Aturan *Single Writer* (*Batch Push API*)**:
+  - Aplikasi Wakasek Kurikulum dapat mengirim ringkasan **Nilai Rapor** secara *batch* (maks. 500 record/request, idempotent menggunakan `source_app` + `external_ref_id`).
   - Aplikasi Wakasek Kesiswaan dapat mengirim data **Prestasi** atau **Catatan Pembinaan Kesiswaan** secara *batch* agar otomatis tampil di Profil 360° siswa.
-- **FR-6.3 Webhook Berbasis Event (Opsional Fase 2)**: Mengirim notifikasi otomatis bertanda tangan HMAC ke aplikasi eksternal saat terjadi event inti (`student.created`, `student.status_changed`, `attendance.session.synced`) sehingga aplikasi eksternal tidak perlu melakukan *polling* terus-menerus.
+  - **Aturan *Single Writer* (Anti *Split-Brain*)**: Record yang memiliki `source_app != 'simpes-core'` bersifat **Read-Only di UI SIMPES Core** dengan label asal aplikasi (*"Sumber: Aplikasi Kurikulum — ubah di aplikasi asal"*).
+- **FR-6.3 Rate Limiting & Webhook Asinkron**:
+  - Setiap API Key dibatasi kuota (*rate limit*, misal 60 request/menit) untuk melindungi kuota serverless gratis dari bug *looping* di aplikasi satelit.
+  - Webhook event (`student.created`, `student.status_changed`, `attendance.session.synced`) bersifat **opsional lanjutan** dan wajib menggunakan pola **Transactional Outbox + antrean asinkron** (tidak pernah dijalankan secara *blocking* di dalam request absensi).
 
 ### 4.5 Modul 5 — Dashboard & Pemantauan
 - **Dashboard Adaptif per Peran**:
@@ -174,7 +186,7 @@ Halaman profil siswa menampilkan tab/bagian terstruktur sesuai hak akses penggun
 
 | Aspek | Kebutuhan |
 | :--- | :--- |
-| **Keamanan & Privasi** | - Seluruh komunikasi wajib menggunakan HTTPS/TLS.<br>- Kata sandi di-hash menggunakan algoritma kuat (`bcrypt` atau `Argon2`).<br>- Validasi otorisasi (*RBAC + Data Scope*) wajib ditegakkan di sisi server (*backend*) pada setiap permintaan API, bukan hanya menyembunyikan tombol di UI.<br>- Perlindungan data anak: URL berkas lampiran (foto siswa, sertifikat, surat izin) tidak boleh dapat diakses publik tanpa autentikasi (*signed URL* / proteksi server). |
+| **Keamanan & Privasi** | - Seluruh komunikasi wajib menggunakan HTTPS/TLS.<br>- Kata sandi di-hash kuat (`Argon2`/`bcrypt` via Supabase Auth).<br>- **Centralized Authorization Guard**: Semua API route wajib memanggil lapisan otorisasi terpusat (`requireScope()`) karena Drizzle mengakses PostgreSQL langsung; wajib dilengkapi **automated IDOR test suite** di CI.<br>- **IndexedDB Data Minimization & Auto-Wipe**: Tidak menyimpan data keluarga, catatan BK, atau foto siswa di storage lokal HP pribadi; otomatis hapus saat logout / `401`.<br>- **Proteksi Catatan BK**: UI Admin tidak dapat membaca konten `Rahasia BK` (hanya metadata audit); enkripsi kolom konten BK di level aplikasi direkomendasikan di Fase 2.<br>- **Protected Media**: URL berkas lampiran wajib memakai *signed URL* berbatas waktu. |
 | **Performa** | - Respons pemindaian barcode ke pencatatan database < 1 detik pada koneksi normal.<br>- Mendukung beban puncak pagi hari (misalnya 100–500 siswa melakukan scan dalam rentang 30 menit). |
 | **Usabilitas & Perangkat** | - Desain antarmuka responsif (*mobile-friendly* untuk pemindaian kamera HP oleh Wali Asuh/Guru Mapel, serta optimal di layar desktop untuk Admin/Wakasek).<br>- Mode *scan* menyediakan umpan balik visual besar (Hijau = Berhasil, Kuning = Terlambat/Sudah Scan, Merah = Barcode Tidak Dikenali) dan bunyi notifikasi agar petugas tidak perlu terus menatap detail layar. |
 | **Reliabilitas & Backup** | - Pencadangan (*backup*) basis data otomatis harian.<br>- Ekspor data dalam format standar terbuka (CSV/XLSX/PDF) agar sekolah tidak terkunci pada vendor (*no lock-in*). |
@@ -215,24 +227,29 @@ erDiagram
 
 ## 7. Pentahapan Pengembangan (Roadmap Rilis)
 
-### Fase 1 — MVP (Fondasi, Otoritas, PWA QR Scanner & Batch Sync)
-- Autentikasi pengguna, manajemen peran dasar, dan pengaturan penugasan otoritas data (*Data Scoping* termasuk pola 3 shift Wali Asuh) oleh Admin.
-- Master data peserta didik (~200 siswa), tahun ajaran, 8 kelas, dan kelompok asuh (8 siswa/kelompok).
-- Pembuatan ID Unik, generasi QR Code, dan cetak kartu absensi (PDF).
-- Aplikasi Web + **PWA** dengan pemindaian kamera HP lokal (**IndexedDB**), **Geofencing (100–300m)**, dan **Session Batch Sync** (1 hit API per sesi) + koreksi status S/I/A + rekap & ekspor dasar.
-- Profil Umum Siswa & tab Riwayat Absensi (terbatas sesuai otoritas).
+### Fase 1A — Core Pilot (Target 2–3 Minggu — Siap Uji Lapangan SR 8)
+- Autentikasi pengguna, peran dasar, *Centralized Authorization Guard* (`requireScope()`), dan penugasan otoritas data (8 kelas + 25 kelompok asuh 3 shift + *Substitute Shift* sementara).
+- Master data peserta didik (~200 siswa, impor CSV), `student_unique_id` + `qr_token` (128-bit opaque), dan cetak kartu QR sisi klien (*client-side vector print*).
+- PWA QR Scanner lokal (IndexedDB *data minimization* + *auto-wipe*) untuk **Absensi Harian & Shift Asrama**, *Fallback Manual Check-in* (lupa kartu), **Session Batch Sync** (*partial success*), **Geofencing Soft-Flag** (100–300m), dan pengingat *End-of-Shift Sync*.
+- Rekap absensi + ekspor CSV, Profil Umum Siswa + Riwayat Absensi, dan Dashboard Harian.
 
-### Fase 2 — Profil Lengkap 360° & Analitik Pimpinan
+### Fase 1B — Penyempurnaan MVP
+- Sesi khusus Guru Mata Pelajaran (`US-014`).
+- Unggah lampiran bukti Izin/Sakit dengan *signed URL* (`US-016`, `US-033`).
+- Pembatalan (*Void*) / koreksi metadata sesi salah pilih (`US-012E`).
+- Manajemen Tahun Ajaran, pergantian semester & kenaikan kelas (`US-006`), serta ekspor rekap PDF.
+
+### Fase 2 — Profil 360°, API Hub & Analitik Pimpinan
 - Modul Prestasi Siswa (termasuk unggah sertifikat).
 - Modul Nilai Rapor (input per mapel, impor massal, rekap semester).
-- Modul Catatan Perkembangan Siswa dengan level kerahasiaan (termasuk proteksi khusus catatan BK).
-- Konfigurasi matriks izin dinamis oleh Admin dan Audit Log lengkap.
-- Dashboard analitik untuk Wakasek Kurikulum, Wakasek Kesiswaan, dan peringatan dini BK.
+- Modul Catatan Perkembangan Siswa dengan level kerahasiaan (`Rahasia BK` + enkripsi kolom konten opsional).
+- **API Integration Hub (`/api/v1`)**: Manajemen *Scoped API Key* (SHA-256), *Rate Limiting*, Incremental Pull, Batch Push (maks. 500 record) dengan aturan *Single Writer* untuk Aplikasi Kurikulum & Kesiswaan.
+- Konfigurasi matriks izin dinamis oleh Admin, Audit Log lengkap, Dashboard Wakasek, dan *Early Warning* BK.
 
 ### Fase 3 — Portal Orang Tua & Pengayaan Operasional
-- **Portal Orang Tua / Wali Murid (*Read-Only*)**: Akses terbatas khusus untuk melihat rekap profil anaknya sendiri (Profil Umum, Rekap Absensi, Prestasi, Nilai Rapor, dan catatan perkembangan yang bersifat publik/non-rahasia). Catatan konseling rahasia BK tetap tertutup.
-- Notifikasi otomatis (WhatsApp/Email/Push PWA) ke Wali Asuh, Wali Kelas, atau Orang Tua saat siswa Alpha atau Terlambat beruntun.
-- Integrasi dengan alur dokumen lain di SR 8 (seperti Laporan Homevisit) dan format ekspor standar Kemensos / Dapodik.
+- **Portal Orang Tua / Wali Murid (*Read-Only*)**: Akses terbatas khusus untuk melihat rekap profil anaknya sendiri (Profil Umum, Rekap Absensi, Prestasi, Nilai Rapor, dan catatan perkembangan non-rahasia). Catatan internal/rahasia BK tetap tertutup.
+- Outgoing Webhooks asinkron (pola *Transactional Outbox* + queue) bila dibutuhkan aplikasi satelit.
+- Notifikasi otomatis (WhatsApp/Email/Push PWA) saat siswa Alpha atau Terlambat beruntun, serta integrasi format dokumen SR 8 (Homevisit / Kemensos / Dapodik).
 
 ---
 
@@ -242,7 +259,7 @@ erDiagram
 1. **Kebocoran Data Sensitif Siswa (Catatan BK / Data Keluarga)**: Dimigasi dengan penegakan *scope* di level backend, pemisahan level kerahasiaan catatan, *signed URL* untuk berkas, dan audit log.
 2. **Data Absensi Lokal Belum Tersinkronisasi (HP Mati / Lupa Klik Sync)**: Dimigasi dengan penyimpanan persisten di **IndexedDB**, banner peringatan persisten untuk sesi yang belum di-sync, serta *idempotency key* agar retry aman tanpa duplikasi.
 3. **Ketidakakuratan GPS di Dalam Ruangan/Asrama (Geofencing)**: Dimigasi dengan mempertimbangkan nilai `accuracy` GPS dan opsi mode *soft-flag* (tetap tersimpan dengan tanda `Di Luar Radius` untuk verifikasi Admin) dibanding memblokir total saat sinyal satelit lemah.
-4. **Kartu QR Hilang / Rusak / Titip Absen**: Dimigasi dengan tampilan foto siswa dari cache lokal saat scan, fitur cetak ulang & invalidasi kartu lama, serta fallback input manual ID Unik oleh petugas.
+4. **Kartu QR Hilang / Rusak / Titip Absen**: Dimigasi dengan `qr_token` acak 128-bit (tidak bisa ditebak), verifikasi langsung oleh petugas di lokasi, fitur cetak ulang & invalidasi kartu lama (`US-010`), serta *Fallback Manual Check-in* (`US-012D`) di dalam sesi offline.
 
 ### 8.2 Keputusan Arsitektur & Referensi Lanjutan
 Rincian pemilihan *tech stack* serverless gratisan, alur teknis *Batch Sync*, perhitungan kapasitas free tier untuk 200 siswa & 78+ staf, serta skema entitas dijabarkan pada [ARCHITECTURE.md](./ARCHITECTURE.md).

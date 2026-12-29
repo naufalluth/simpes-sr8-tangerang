@@ -26,13 +26,18 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
   - **Given** Admin membuka menu Manajemen Pengguna, **When** Admin membuat akun baru dan memilih peran `Guru Mapel` dan `Wali Kelas`, **Then** akun tersimpan dengan kedua peran tersebut dan langsung mewarisi izin gabungannya.
   - **Given** seorang staf berhenti bertugas, **When** Admin menonaktifkan akunnya, **Then** sesi aktif pengguna tersebut dihentikan dan akun tidak lagi bisa login, namun riwayat input/catatan sebelumnya tetap tersimpan atas namanya.
 
-### US-003 — Pengaturan Penugasan Otoritas Data (*Data Scoping* & Shift Wali Asuh)
-- **Prioritas**: Must Have (P0)
-- **User Story**: Sebagai **Admin**, saya ingin menetapkan lingkup otoritas data untuk setiap akun (termasuk penugasan **Wali Asuh ↔ Kelompok Asuh 8 siswa + Shift 1/2/3**, Wali Kelas ↔ Kelas, Guru Mapel ↔ Kelas & Mapel, Guru BK ↔ Kelas/Tingkat Binaan), agar setiap staf hanya dapat melihat data siswa yang berada di bawah tanggung jawabnya.
+### US-003 — Pengaturan Penugasan Otoritas Data (*Read vs Write Scope* & 3 Shift Wali Asuh)
+- **Prioritas**: Must Have (P0 — Fase 1A)
+- **User Story**: Sebagai **Admin**, saya ingin menetapkan lingkup otoritas data untuk setiap akun (termasuk penugasan **Wali Asuh ↔ Kelompok Asuh 8 siswa + Shift 1/2/3**, Wali Kelas ↔ Kelas, Guru Mapel ↔ Kelas & Mapel, Guru BK ↔ Kelas/Tingkat Binaan), agar setiap staf hanya dapat melihat dan menginput data sesuai tanggung jawab dan jadwal shift-nya.
 - **Acceptance Criteria**:
-  - **Given** Admin menugaskan Ibu A sebagai Wali Kelas `VII-A` pada Tahun Ajaran aktif, **When** Ibu A membuka daftar siswa, **Then** sistem hanya menampilkan siswa yang terdaftar di kelas `VII-A`.
-  - **Given** Admin menugaskan 3 Wali Asuh berbeda untuk Kelompok Asuh `A-01` (masing-masing untuk Shift 1, Shift 2, dan Shift 3), **When** Wali Asuh Shift 2 login, **Then** ia hanya dapat mengakses data 8 siswa di Kelompok Asuh `A-01` dan membuat sesi absensi pada shift yang menjadi tugasnya.
-  - **Given** Ibu A mencoba membuka URL profil siswa kelas `VII-B` secara langsung, **When** permintaan dikirim ke server, **Then** server mengembalikan status `403 Forbidden` dan tidak menampilkan data siswa tersebut.
+  - **Given** Admin menugaskan 3 Wali Asuh berbeda untuk Kelompok Asuh `A-01` (Shift 1, Shift 2, Shift 3), **When** Wali Asuh Shift 2 login, **Then** ia dapat **membaca** riwayat absensi & catatan pengasuhan Shift 1 pada Kelompok Asuh `A-01` (untuk serah terima/*handover*), namun hanya dapat **membuat sesi absensi** untuk `Shift 2`.
+  - **Given** Ibu A (Wali Kelas `VII-A`) mencoba membuka URL atau API profil siswa kelas `VII-B` secara langsung, **When** permintaan dikirim ke server, **Then** server mengembalikan `403 Forbidden` (teruji melalui *automated IDOR test suite*).
+
+### US-003B — Penugasan Wali Asuh Pengganti Sementara (*Substitute Shift*)
+- **Prioritas**: Must Have (P0 — Fase 1A)
+- **User Story**: Sebagai **Admin**, saya ingin menetapkan Wali Asuh pengganti sementara pada suatu kelompok asuh dan shift tertentu (berbatas tanggal), agar saat Wali Asuh utama sakit atau berhalangan mendadak, absensi asrama tetap berjalan tanpa merusak penugasan permanen.
+- **Acceptance Criteria**:
+  - **Given** Wali Asuh Shift 2 Kelompok `A-01` berhalangan pada tanggal `2026-12-30`, **When** Admin menambahkan `shift_substitution` kepada Wali Asuh B untuk tanggal & shift tersebut, **Then** Wali Asuh B otomatis memperoleh akses *Read* & *Write Session* untuk Kelompok `A-01` khusus pada tanggal tersebut dan akses otomatis berakhir setelah periode penggantian selesai.
 
 ### US-004 — Konfigurasi Matriks Izin Dinamis (*Role & Permission Matrix*)
 - **Prioritas**: Should Have (P1)
@@ -56,11 +61,11 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 
 ## Epic 2: Master Data Peserta Didik & Pengelolaan Barcode ID Unik
 
-### US-007 — Pendaftaran Siswa & Generasi ID Unik Otomatis
-- **Prioritas**: Must Have (P0)
-- **User Story**: Sebagai **Admin**, saya ingin mendaftarkan data peserta didik baru dan secara otomatis mendapatkan ID Unik permanen serta Barcode, agar setiap siswa memiliki identitas digital yang konsisten sejak hari pertama.
+### US-007 — Pendaftaran Siswa, ID Unik & QR Token Acak (*Opaque*)
+- **Prioritas**: Must Have (P0 — Fase 1A)
+- **User Story**: Sebagai **Admin**, saya ingin mendaftarkan data peserta didik baru dan secara otomatis menghasilkan `student_unique_id` (untuk teks) serta `qr_token` acak 128-bit (untuk isi QR Code), agar setiap siswa memiliki identitas konsisten sekaligus kartu QR tidak dapat ditebak atau dipalsukan.
 - **Acceptance Criteria**:
-  - **Given** Admin mengisi formulir tambah siswa dengan data wajib (nama lengkap, jenis kelamin, kelas, kelompok asuh), **When** formulir disimpan, **Then** sistem membuat ID Unik yang tidak pernah digunakan sebelumnya (misal `SR8-2026-0001`) dan langsung men-generate gambar Barcode untuk siswa tersebut.
+  - **Given** Admin menyimpan formulir siswa baru, **Then** sistem menghasilkan `student_unique_id` unik (misal `SR8-2026-0001`) dan `qr_token` acak (UUIDv4 / 128-bit) yang berbeda dari ID teksnya, serta merender QR Code dari `qr_token` tersebut.
 
 ### US-008 — Impor Massal Data Peserta Didik
 - **Prioritas**: Must Have (P0)
@@ -68,17 +73,17 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 - **Acceptance Criteria**:
   - **Given** Admin mengunggah berkas CSV/XLSX sesuai template, **When** berkas diproses, **Then** sistem memvalidasi setiap baris, menampilkan pratinjau error per baris (jika ada kolom wajib kosong atau duplikat NISN), dan hanya mengimpor data valid beserta generasi ID Unik & Barcode otomatis untuk masing-masing siswa.
 
-### US-009 — Cetak Kartu Barcode Peserta Didik (Satuan & Massal)
-- **Prioritas**: Must Have (P0)
-- **User Story**: Sebagai **Admin**, saya ingin mencetak kartu identitas/absensi ber-barcode secara satuan maupun massal per kelas/kelompok asuh dalam format PDF, agar kartu dapat segera dibagikan ke seluruh siswa.
+### US-009 — Cetak Kartu QR Peserta Didik via Client-Side Print (Satuan & Massal)
+- **Prioritas**: Must Have (P0 — Fase 1A)
+- **User Story**: Sebagai **Admin**, saya ingin mencetak kartu identitas/absensi ber-QR secara satuan maupun massal (hingga 200 siswa) langsung dari browser (*client-side vector print*), agar proses cetak cepat, tajam, dan tidak membebani batas timeout server serverless.
 - **Acceptance Criteria**:
-  - **Given** Admin memilih satu kelas atau beberapa siswa, **When** Admin klik `Cetak Kartu Barcode (PDF)`, **Then** sistem menghasilkan file PDF siap cetak berisi tata letak kartu (foto siswa, nama, kelas, ID Unik, dan barcode yang tajam serta terbaca oleh scanner).
+  - **Given** Admin memilih satu kelas atau seluruh 200 siswa, **When** Admin klik `Cetak Kartu QR`, **Then** browser merender tata letak cetak (`@page` + QR SVG tajam + nama, kelas, `student_unique_id`) yang siap dicetak atau disimpan sebagai PDF secara lokal tanpa timeout server.
 
-### US-010 — Penggantian & Invalidasi Kartu Barcode Hilang
-- **Prioritas**: Should Have (P1)
-- **User Story**: Sebagai **Admin**, saya ingin menerbitkan ulang kartu barcode jika kartu siswa hilang dan menonaktifkan kode kartu lama, agar kartu yang hilang tidak dapat disalahgunakan untuk absensi.
+### US-010 — Penggantian & Invalidasi Kartu QR Hilang
+- **Prioritas**: Must Have (P0 — Fase 1A)
+- **User Story**: Sebagai **Admin**, saya ingin menerbitkan ulang kartu QR (`qr_token` baru) jika kartu siswa hilang dan menonaktifkan token kartu lama, agar kartu yang hilang tidak dapat disalahgunakan untuk absensi.
 - **Acceptance Criteria**:
-  - **Given** kartu siswa X dilaporkan hilang, **When** Admin melakukan aksi `Terbitkan Ulang Barcode`, **Then** kode barcode lama berstatus `Nonaktif`, barcode baru aktif menggantikannya, dan pemindaian menggunakan kartu lama ditolak dengan pesan `Kartu sudah tidak berlaku`.
+  - **Given** kartu siswa X dilaporkan hilang, **When** Admin melakukan aksi `Terbitkan Ulang Kartu QR`, **Then** `qr_token` lama berstatus `Nonaktif`, `qr_token` baru aktif menggantikannya tanpa mengubah `student_unique_id`, dan pemindaian kartu lama ditolak (lokal setelah refresh roster maupun pada *Partial Success Report* saat *Batch Sync*).
 
 ### US-011 — Pembaruan Status Keaktifan Peserta Didik
 - **Prioritas**: Must Have (P0)
@@ -90,26 +95,41 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 
 ## Epic 3: Sistem Absensi Berbasis Barcode
 
-### US-012 — Pemindaian QR Code Lokal via Kamera HP (Tanpa Hit API per Scan)
-- **Prioritas**: Must Have (P0)
-- **User Story**: Sebagai **Petugas Absensi (Admin, Wali Asuh, Wali Kelas, atau Guru Mapel)**, saya ingin memindai QR Code siswa menggunakan kamera HP secara lokal di perangkat (PWA) dan menyimpannya sementara dalam draf sesi, agar proses absensi tetap super cepat, hemat kuota/API server, dan tetap berjalan meski sinyal internet lemah.
+### US-012 — Pemindaian QR Code Lokal via Kamera HP (*Data Minimization* & *Auto-Wipe*)
+- **Prioritas**: Must Have (P0 — Fase 1A)
+- **User Story**: Sebagai **Petugas Absensi (Admin, Wali Asuh, Wali Kelas, atau Guru Mapel)**, saya ingin memindai QR Code siswa menggunakan kamera HP secara lokal di perangkat (PWA) tanpa menyimpan data sensitif anak di browser, agar proses absensi instan, hemat API, dan tetap aman meski memakai HP pribadi.
 - **Acceptance Criteria**:
-  - **Given** petugas telah membuka sesi absensi dan *cache* daftar siswa dalam otoritasnya tersimpan di IndexedDB, **When** QR Code siswa dipindai via kamera HP, **Then** sistem memvalidasi ID siswa secara lokal dalam < 100 ms, menampilkan nama & status (`Hadir`/`Terlambat`), membunyikan audio konfirmasi, dan menyimpan entri ke draf sesi lokal **tanpa** mengirim HTTP request ke server.
-  - **Given** browser HP tertutup atau di-refresh sebelum sesi disinkronkan, **When** petugas membuka kembali aplikasi, **Then** seluruh hasil scan sementara tetap utuh di IndexedDB dengan banner pengingat `Sesi belum disinkronkan`.
+  - **Given** petugas telah membuka sesi absensi, **When** *cache* roster tersimpan di IndexedDB, **Then** hanya kolom minimal (`student_id`, `qr_token`, `short_name`, `class_name`, `care_group_id`) yang disimpan (**tanpa** foto, alamat, kontak keluarga, atau data BK).
+  - **Given** QR Code siswa dipindai via kamera HP, **Then** sistem memvalidasi `qr_token` lokal dalam < 100 ms, menampilkan nama, kelas, inisial avatar, badge status (`Hadir`/`Terlambat`), audio konfirmasi, dan menyimpan entri ke draf sesi IndexedDB **tanpa** hit API.
+  - **Given** petugas logout atau server mengembalikan `401 Unauthorized`, **Then** aplikasi secara otomatis menghapus seluruh isi IndexedDB (*auto-wipe*).
+  - **Given** terdapat draf sesi lokal yang belum disinkronkan, **Then** banner pengingat persisten (`Sesi belum disinkronkan`) selalu tampil di bagian atas aplikasi hingga sesi terkirim.
 
-### US-012B — Sinkronisasi Massal Sesi Absensi (*Session Batch Sync*)
-- **Prioritas**: Must Have (P0)
-- **User Story**: Sebagai **Petugas Absensi**, saya ingin mengirimkan seluruh rekaman absensi yang terkumpul dalam satu sesi sekaligus ke server saat sesi selesai, agar beban server serverless tetap ringan dan seluruh data tersimpan secara atomik tanpa duplikasi.
+### US-012B — Sinkronisasi Massal Sesi Absensi (*Batch Sync* dengan *Partial Success*)
+- **Prioritas**: Must Have (P0 — Fase 1A)
+- **User Story**: Sebagai **Petugas Absensi**, saya ingin mengirimkan seluruh rekaman absensi satu sesi sekaligus ke server saat sesi selesai, dan menerima laporan jelas jika ada sebagian kecil entri yang ditolak, agar data yang valid tetap tersimpan tanpa gagal total.
 - **Acceptance Criteria**:
-  - **Given** petugas telah memindai 25 siswa pada satu sesi dan menekan tombol `Selesaikan & Sinkronkan Sesi`, **When** perangkat terhubung ke internet, **Then** aplikasi mengirim **1 permintaan API batch** berisi metadata sesi dan seluruh 25 entri (masing-masing dengan `client_scan_id` unik dan `scanned_at`), lalu menandai sesi lokal sebagai `Tersinkronisasi`.
-  - **Given** koneksi terputus di tengah pengiriman atau tombol sinkronisasi ditekan dua kali, **When** permintaan dikirim ulang dengan `client_scan_id` yang sama, **Then** server melakukan *idempotent upsert* sehingga tidak terjadi baris absensi ganda.
+  - **Given** petugas telah memindai 25 siswa dan menekan `Selesaikan & Sinkronkan Sesi`, **When** perangkat online, **Then** aplikasi mengirim **1 permintaan API batch** berisi metadata sesi, `client_submitted_at` (untuk koreksi *clock skew*), dan 25 entri (`client_scan_id` UUID + `scanned_at`).
+  - **Given** 1 dari 25 siswa ternyata kartunya sudah di-revoke atau berstatus `Mutasi`, **When** server memproses batch, **Then** server tetap menyimpan 24 data valid (*idempotent upsert*) dan mengembalikan respons `Partial Success` berisi `synced_count: 24` dan `rejected_items` (1 siswa beserta alasannya) untuk ditampilkan di layar petugas.
+  - **Given** koneksi terputus atau tombol sinkronisasi ditekan ulang dengan `client_scan_id` yang sama, **Then** server tidak membuat baris ganda.
 
 ### US-012C — Validasi Lokasi (*Geofencing* Radius 100–300 Meter)
-- **Prioritas**: Must Have (P0)
+- **Prioritas**: Must Have (P0 — Fase 1A)
 - **User Story**: Sebagai **Admin / Wakasek Kesiswaan**, saya ingin membatasi dan memvalidasi sesi absensi agar hanya sah dilakukan dalam radius 100–300 meter dari titik koordinat SR 8 Kabupaten Tangerang, agar absensi benar-benar dilakukan di lingkungan sekolah.
 - **Acceptance Criteria**:
-  - **Given** Admin mengatur titik pusat koordinat sekolah dan radius geofence (misal `200 meter`), **When** petugas membuka/menyinkronkan sesi dari dalam radius sekolah, **Then** sesi tercatat dengan status lokasi `VALID`.
-  - **Given** petugas mencoba menyinkronkan sesi dari luar radius geofence (di luar toleransi akurasi GPS), **When** kebijakan Admin diatur ke `Strict`, **Then** sistem menolak pengiriman; atau bila diatur ke `Soft Flag`, **Then** data tetap masuk dengan penanda `OUT_OF_RANGE_FLAGGED` agar dapat ditinjau oleh Admin/Wakasek.
+  - **Given** Admin mengatur titik pusat koordinat sekolah dan radius geofence (misal `200 meter`), **When** petugas membuka dan menyinkronkan sesi dari dalam radius sekolah, **Then** aplikasi mengambil GPS hanya 2x (buka sesi & sync) dan sesi tercatat berstatus lokasi `VALID`.
+  - **Given** petugas menyinkronkan sesi dari luar radius geofence (di luar toleransi akurasi GPS), **When** kebijakan Admin diatur ke `Soft Flag` (default), **Then** data tetap masuk dengan penanda `OUT_OF_RANGE_FLAGGED` untuk ditinjau Admin/Wakasek; atau ditolak jika mode diatur ke `Strict Block`.
+
+### US-012D — Absensi Manual Cepat bagi Siswa Lupa/Tidak Membawa Kartu (Mode Offline)
+- **Prioritas**: Must Have (P0 — Fase 1A)
+- **User Story**: Sebagai **Petugas Absensi**, saya ingin menandai kehadiran siswa yang lupa atau kehilangan kartu QR langsung dari daftar siswa lokal di dalam sesi yang sedang berjalan, agar antrean absensi tetap lancar tanpa harus menunggu kartu baru.
+- **Acceptance Criteria**:
+  - **Given** sesi absensi sedang berjalan (online maupun offline), **When** petugas mencari nama siswa dari daftar lokal sesi dan memilih `Tandai Hadir (Tanpa Kartu)` beserta keterangan singkat, **Then** entri tersimpan ke draf sesi IndexedDB dengan `method = MANUAL_FALLBACK` dan ikut terkirim saat *Batch Sync*.
+
+### US-012E — Pembatalan (*Void*) atau Koreksi Metadata Sesi Salah Pilih
+- **Prioritas**: Must Have (P0 — Fase 1B)
+- **User Story**: Sebagai **Admin / Petugas Absensi**, saya ingin membatalkan (*void*) atau memperbaiki metadata sesi (misal salah memilih Shift 1 padahal seharusnya Shift 2) setelah terlanjur disinkronkan, agar laporan kehadiran tetap akurat dan teraudit.
+- **Acceptance Criteria**:
+  - **Given** sesi telah tersinkronisasi namun salah pilihan shift/tanggal, **When** Admin (atau petugas dalam batas waktu koreksi) melakukan aksi `Void Sesi` atau `Ubah Metadata Sesi` dengan alasan wajib, **Then** sesi lama ditandai `VOIDED` (tidak dihitung di rekap) atau diperbarui, dan perubahan dicatat lengkap pada Audit Log.
 
 ### US-013 — Deteksi Keterlambatan & Pencegahan *Double Scan*
 - **Prioritas**: Must Have (P0)
@@ -259,25 +279,27 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 
 ## Epic 7: Integrasi Antar-Aplikasi & Open Internal API (Core Hub)
 
-### US-035 — Manajemen Klien Aplikasi & API Key Ber-Scope oleh Admin
+### US-035 — Manajemen Klien Aplikasi, *Scoped API Key* & *Rate Limit* oleh Admin
 - **Prioritas**: Should Have (P1 — Fase 2)
-- **User Story**: Sebagai **Admin**, saya ingin mendaftarkan aplikasi eksternal milik unit sekolah (misalnya Aplikasi Wakasek Kurikulum atau Aplikasi Wakasek Kesiswaan) dan menerbitkan API Key dengan izin (*scope*) spesifik, agar aplikasi lain dapat terhubung secara aman tanpa mengakses data di luar wewenangnya.
+- **User Story**: Sebagai **Admin**, saya ingin mendaftarkan aplikasi eksternal milik unit sekolah (misalnya Aplikasi Wakasek Kurikulum atau Aplikasi Wakasek Kesiswaan) dan menerbitkan API Key dengan izin (*scope*) spesifik serta batas permintaan (*rate limit*), agar aplikasi lain dapat terhubung secara aman tanpa membebani kuota serverless.
 - **Acceptance Criteria**:
-  - **Given** Admin membuat klien integrasi `Aplikasi Kurikulum` dengan scope `students:read`, `attendance:read`, dan `report_cards:write`, **When** API Key diterbitkan, **Then** kunci penuh hanya ditampilkan sekali saat pembuatan dan disimpan dalam bentuk hash di database.
-  - **Given** `Aplikasi Kurikulum` mencoba memanggil endpoint catatan konseling BK, **When** permintaan diterima server, **Then** server menolak dengan `403 Forbidden` dan mencatat percobaan tersebut di Audit Log.
+  - **Given** Admin membuat klien integrasi `Aplikasi Kurikulum` dengan scope `students:read`, `attendance:read`, dan `report_cards:write`, **When** API Key diterbitkan, **Then** kunci penuh hanya ditampilkan sekali saat pembuatan dan disimpan dalam bentuk hash SHA-256 di database.
+  - **Given** `Aplikasi Kurikulum` mencoba memanggil endpoint catatan konseling BK, **Then** server menolak dengan `403 Forbidden` dan mencatat percobaan tersebut di Audit Log.
+  - **Given** aplikasi satelit mengirim permintaan melebihi *rate limit* (misal > 60 req/menit) atau payload > 500 record/batch, **Then** server menolak dengan `429 Too Many Requests` / `413 Payload Too Large`.
   - **Given** terjadi kebocoran kunci, **When** Admin menekan `Revoke API Key`, **Then** kunci tersebut langsung tidak berlaku saat itu juga.
 
-### US-036 — Sinkronisasi Data Nilai Rapor dari Aplikasi Kurikulum via Batch API
+### US-036 — Sinkronisasi Data Nilai Rapor dari Aplikasi Kurikulum (*Batch API* & *Single Writer*)
 - **Prioritas**: Should Have (P1 — Fase 2)
-- **User Story**: Sebagai **Sistem Aplikasi Wakasek Kurikulum**, saya ingin menarik data master siswa/kelas serta mengirim ringkasan nilai rapor secara *batch* ke SIMPES Core melalui REST API, agar beban pengolahan nilai rinci tetap berada di aplikasi Kurikulum namun Profil 360° siswa di SIMPES tetap lengkap.
+- **User Story**: Sebagai **Sistem Aplikasi Wakasek Kurikulum**, saya ingin menarik data master siswa/kelas secara inkremental serta mengirim ringkasan nilai rapor secara *batch* ke SIMPES Core melalui REST API, agar pengolahan nilai rinci tetap di aplikasi Kurikulum namun Profil 360° siswa tetap lengkap tanpa konflik data (*split-brain*).
 - **Acceptance Criteria**:
-  - **Given** Aplikasi Kurikulum mengirim payload *batch* nilai rapor dengan `source_app = "app-kurikulum"` dan `external_ref_id` unik per record, **When** permintaan valid diterima di `POST /api/v1/integrations/report-cards/batch`, **Then** server melakukan *upsert idempotent* dalam satu transaksi database dan langsung menampilkan nilai tersebut pada tab Nilai Rapor di profil siswa.
+  - **Given** Aplikasi Kurikulum mengirim payload *batch* (maks. 500 record) dengan `source_app = "app-kurikulum"` dan `external_ref_id` unik, **When** diterima di `POST /api/v1/integrations/report-cards/batch`, **Then** server melakukan *upsert idempotent* dan menampilkannya di tab Nilai Rapor siswa.
+  - **Given** record nilai rapor memiliki `source_app = "app-kurikulum"`, **When** pengguna membuka nilai tersebut di UI SIMPES Core, **Then** record tampil sebagai **Read-Only** dengan label *"Sumber: Aplikasi Kurikulum — ubah di aplikasi asal"*.
 
-### US-037 — Sinkronisasi Data Prestasi & Pembinaan dari Aplikasi Kesiswaan via API
+### US-037 — Sinkronisasi Data Prestasi & Pembinaan dari Aplikasi Kesiswaan (*Batch API* & *Single Writer*)
 - **Prioritas**: Should Have (P1 — Fase 2)
 - **User Story**: Sebagai **Sistem Aplikasi Wakasek Kesiswaan**, saya ingin mengambil rekap absensi dan mengirim data prestasi serta catatan pembinaan kesiswaan ke SIMPES Core melalui API, agar aktivitas operasional kesiswaan tidak membebani web inti namun seluruh rekam jejak siswa tetap terpusat.
 - **Acceptance Criteria**:
-  - **Given** Aplikasi Kesiswaan memiliki scope `achievements:write` dan `development_notes:write`, **When** mengirim data prestasi atau catatan pembinaan melalui API *batch*, **Then** data tersimpan dengan label asal aplikasi (`source_app = "app-kesiswaan"`) dan tampil pada Profil 360° siswa sesuai aturan visibilitas.
+  - **Given** Aplikasi Kesiswaan memiliki scope `achievements:write` dan `development_notes:write`, **When** mengirim data prestasi atau catatan pembinaan melalui API *batch* (maks. 500 record), **Then** data tersimpan dengan `source_app = "app-kesiswaan"` dan tampil sebagai **Read-Only** pada Profil 360° siswa sesuai aturan visibilitas.
 
 ---
 
@@ -296,6 +318,7 @@ Dokumen ini menjabarkan kebutuhan fungsional dari [PRD.md](./PRD.md) ke dalam da
 
 | Fase Rilis | Daftar User Stories | Fokus Utama |
 | :--- | :--- | :--- |
-| **Fase 1 — MVP** | `US-001`, `US-002`, `US-003`, `US-005`, `US-006`, `US-007`, `US-008`, `US-009`, `US-011`, `US-012`, `US-012B`, `US-012C`, `US-013`, `US-014`, `US-015`, `US-016`, `US-017`, `US-018`, `US-019`, `US-028`, `US-033` | Fondasi RBAC + Data Scoping (termasuk 3 shift Wali Asuh), Master Siswa + QR ID Unik, PWA Scanner Lokal + Batch Sync + Geofencing, Profil Umum + Riwayat Absensi, Dashboard Harian. |
-| **Fase 2 — Profil 360°, API Hub & Analitik** | `US-004`, `US-010`, `US-020`, `US-021`, `US-022`, `US-023`, `US-024`, `US-025`, `US-026`, `US-029`, `US-030`, `US-031`, `US-032`, `US-035`, `US-036`, `US-037` | Matriks Izin Dinamis, Prestasi, Nilai Rapor, Catatan Perkembangan & Privasi BK, **API Integration Hub (Kurikulum & Kesiswaan)**, Dashboard Wakasek & Early Warning BK, Audit Log. |
-| **Fase 3 — Portal Orang Tua & Pengayaan** | `US-027`, `US-034` + Pengembangan lanjutan (Notifikasi Otomatis, Integrasi Dokumen SR 8) | Portal Orang Tua (*read-only* anaknya sendiri), kolaborasi tindak lanjut, notifikasi otomatis, integrasi eksternal. |
+| **Fase 1A — Core Pilot (2–3 Minggu)** | `US-001`, `US-002`, `US-003`, `US-003B`, `US-005`, `US-007`, `US-008`, `US-009`, `US-010`, `US-011`, `US-012`, `US-012B`, `US-012C`, `US-012D`, `US-013`, `US-015`, `US-017` *(CSV)*, `US-018`, `US-019`, `US-028` | Fondasi RBAC + *Read/Write Scope* (8 kelas, 3 shift Wali Asuh & *Substitute Shift*), Master Siswa + `qr_token` acak + revoke kartu hilang + cetak client-side, PWA Scanner (*Data Minimization* + *Auto-Wipe*) + *Manual Fallback* + *Partial Success Batch Sync* + Geofencing Soft-Flag, Rekap CSV, Profil Umum & Dashboard Harian. |
+| **Fase 1B — Penyempurnaan MVP** | `US-006`, `US-012E`, `US-014`, `US-016`, `US-017` *(PDF)*, `US-033` | Sesi khusus Guru Mapel, Upload bukti S/I dengan *signed URL*, Void/Koreksi sesi salah pilih, Tahun Ajaran & Kenaikan Kelas, Ekspor PDF. |
+| **Fase 2 — Profil 360°, API Hub & Analitik** | `US-004`, `US-020`, `US-021`, `US-022`, `US-023`, `US-024`, `US-025`, `US-026`, `US-029`, `US-030`, `US-031`, `US-032`, `US-035`, `US-036`, `US-037` | Matriks Izin Dinamis, Prestasi, Nilai Rapor, Catatan Perkembangan & Privasi BK, **API Integration Hub (Rate Limit + Single Writer)**, Dashboard Wakasek & *Early Warning* BK, Audit Log. |
+| **Fase 3 — Portal Orang Tua & Pengayaan** | `US-027`, `US-034` + Pengembangan lanjutan (Webhook Asinkron Outbox, Notifikasi Otomatis, Integrasi Dokumen SR 8) | Portal Orang Tua (*read-only* anaknya sendiri), kolaborasi tindak lanjut, webhook asinkron, notifikasi otomatis, integrasi eksternal. |

@@ -15,10 +15,11 @@ Keputusan untuk **tidak menembak API setiap kali scan**, melainkan menyimpan has
 - **Tahan Sinyal Lemah**: Pemindaian tetap berjalan mulus di area asrama/kelas dengan sinyal Wi-Fi atau seluler yang naik-turun.
 
 ### Mekanisme Pengaman yang Wajib Diterapkan
-1. **Sinkronisasi Roster Ringan (*Pre-fetch*)**: Saat petugas login atau membuka halaman absensi, aplikasi mengunduh daftar ringkas siswa sesuai *scope*-nya (`id`, `unique_id`, `qr_token`, `name`, `class_name`, `care_group`, `photo_thumb`) ke **IndexedDB**. Untuk 200 siswa, ukuran payload JSON hanya sekitar **30–50 KB**.
-2. **Persistensi Draf di IndexedDB**: Setiap scan langsung ditulis ke IndexedDB (bukan sekadar state RAM), sehingga data tidak hilang bila browser tertutup atau HP terkunci.
-3. **Idempotency Key (`client_scan_id`)**: Setiap scan menghasilkan UUID di sisi client. Bila koneksi putus di tengah *batch sync* dan petugas menekan ulang tombol *Sync*, server melakukan `INSERT ... ON CONFLICT (session_id, student_id) DO NOTHING / UPDATE` sehingga tidak ada data ganda.
-4. **Penanganan Jam Perangkat (*Clock Skew*)**: Kirim `scanned_at` (waktu lokal HP) sekaligus `client_submitted_at` saat *batch sync*. Server membandingkan `client_submitted_at` dengan waktu server (`NOW()`) untuk mengoreksi selisih jam HP petugas secara otomatis.
+1. **Sinkronisasi Roster Minimal (*Data Minimization* & *Auto-Wipe*)**: Saat petugas login/buka sesi, aplikasi mengunduh hanya kolom minimal sesuai *scope*-nya (`student_id`, `qr_token`, `short_name`, `class_name`, `care_group_id`) ke **IndexedDB** (~20–30 KB untuk 200 siswa). **Dilarang** menyimpan foto siswa, NIK, alamat, kontak keluarga, atau catatan BK di IndexedDB HP pribadi. Saat logout atau respons `401 Unauthorized`, seluruh IndexedDB dihapus otomatis (*auto-wipe*).
+2. **QR Token Acak (*Opaque Token*)**: QR Code menyimpan `qr_token` (128-bit random / UUIDv4), terpisah dari `student_unique_id` (`SR8-2026-0001`), sehingga tidak bisa ditebak atau dipalsukan.
+3. **Persistensi Draf & *Manual Fallback***: Setiap scan maupun input manual lupa kartu (`method = MANUAL_FALLBACK`) ditulis langsung ke IndexedDB disertai banner pengingat *End-of-Shift Sync*.
+4. **Idempotency Key & *Partial Success Handling***: Setiap entri membawa `client_scan_id` (UUID). Saat *batch sync*, server melakukan *upsert idempotent* per item dan mengembalikan laporan **Partial Success** (`synced_count`, `skipped_duplicates`, `rejected_items`) sehingga 1 kartu yang sudah di-revoke atau siswa mutasi tidak menggagalkan 24 entri valid lainnya.
+5. **Koreksi Jam Perangkat (*Clock Skew*)**: Kirim `scanned_at` dan `client_submitted_at`; server menghitung offset terhadap `NOW()` untuk mengoreksi selisih jam HP petugas.
 
 ```mermaid
 sequenceDiagram
@@ -27,26 +28,26 @@ sequenceDiagram
     participant API as Serverless API (Vercel)
     participant DB as PostgreSQL (Neon/Supabase)
 
-    Note over Petugas,IDB: 1. Persiapan Sesi (1x API hit ringan / cache)
-    Petugas->>API: GET /api/roster (sesuai scope user)
-    API-->>Petugas: Daftar siswa scope (JSON ~10-50KB)
+    Note over Petugas,IDB: 1. Persiapan Sesi (1x API hit ringan / cache minimal)
+    Petugas->>API: GET /api/v1/roster (sesuai scope user)
+    API-->>Petugas: Roster minimal (JSON ~20-30KB, tanpa PII/foto)
     Petugas->>IDB: Simpan roster + buat draf sesi + catat GPS awal
 
     Note over Petugas,IDB: 2. Proses Scan QR (0 API hit!)
     loop Untuk setiap siswa di sesi
-        Petugas->>Petugas: Scan QR via Kamera HP
+        Petugas->>Petugas: Scan QR (qr_token) via Kamera HP / Manual Fallback
         Petugas->>IDB: Cek siswa lokal & simpan scan (UUID + timestamp)
-        Petugas-->>Petugas: Tampilkan Nama + Foto + Beep (< 100ms)
+        Petugas-->>Petugas: Tampilkan Nama + Kelas + Inisial + Beep (< 100ms)
     end
 
     Note over Petugas,DB: 3. Selesai & Batch Sync (1x API hit!)
-    Petugas->>IDB: Ambil seluruh bundle sesi
-    Petugas->>API: POST /api/attendance/sessions/sync (1 Batch JSON + GPS)
-    API->>API: Validasi Auth, Scope, Geofence (100-300m)
-    API->>DB: Single Batch Transaction (Upsert idempotent)
-    DB-->>API: Sukses (jumlah tersimpan)
-    API-->>Petugas: 200 OK + Ringkasan Sync
-    Petugas->>IDB: Tandai sesi lokal = SYNCED
+    Petugas->>IDB: Ambil seluruh bundle sesi + GPS akhir
+    Petugas->>API: POST /api/v1/attendance/sessions/sync (1 Batch JSON)
+    API->>API: Validasi Auth, Scope, Geofence (100-300m), Clock Skew
+    API->>DB: Per-Item Idempotent Upsert (Partial Success)
+    DB-->>API: Ringkasan (synced_count, skipped, rejected_items)
+    API-->>Petugas: 200 OK + Partial Success Report
+    Petugas->>IDB: Tandai sesi lokal = SYNCED (tampilkan rejected bila ada)
 ```
 
 ---
@@ -73,7 +74,8 @@ sequenceDiagram
 | **Offline Storage** | **IndexedDB (via `Dexie.js`)** | Jauh lebih aman & terstruktur dibanding `localStorage` untuk menyimpan draf sesi absensi, antrean sync, dan cache roster. |
 | **Database** | **PostgreSQL (Supabase Free Tier atau Neon Free Tier)** | Kuat untuk relasi kompleks (RBAC + Data Scoping + 3 Shift Wali Asuh + Rapor). Mendukung *connection pooling* bawaan yang krusial untuk serverless. |
 | **ORM** | **Drizzle ORM** | Jauh lebih ringan dibanding Prisma (ukuran bundle kecil, *cold start* serverless sangat cepat, query SQL *batch insert* sangat efisien). |
-| **Auth & Storage** | **Supabase Auth + Supabase Storage** *(atau Better Auth + Cloudflare R2)* | Jika memakai Supabase, Auth + DB + Private Storage (*signed URL* untuk foto siswa, surat izin, sertifikat) langsung tersedia dalam satu paket gratis tanpa perlu kelola banyak akun. |
+| **Auth, Storage & Rate Limit** | **Supabase Auth + Supabase Storage + Upstash Redis (Free Tier)** | Auth + DB + Private Storage (*signed URL*) dalam satu platform; Upstash Redis (sliding window) melindungi endpoint `/api/v1` dari lonjakan/bug loop aplikasi satelit. |
+| **Cetak Kartu Massal** | **Client-Side Vector Print (`@page` CSS + QR SVG)** | Render 200 kartu QR dilakukan langsung di browser Admin (beban server = 0, bebas timeout 10 detik Vercel Free Tier). |
 
 > **Catatan Alternatif Ultra-Hemat (Edge-First)**: Jika suatu saat ingin meminimalkan *cold start* ke nol dan mendapatkan penyimpanan berkas 10 GB gratis (*zero egress*), kombinasi **Cloudflare Pages + Workers + D1 (SQLite) + R2** juga sangat efisien. Namun **Next.js + Vercel + Supabase/Neon + Drizzle** lebih cepat dikembangkan, memiliki ekosistem dokumentasi terbesar, dan jauh lebih dari cukup untuk skala SR 8 Kabupaten Tangerang.
 
@@ -94,12 +96,15 @@ Dengan asumsi **200–400 siswa**, **18 guru**, **60 wali asuh (3 shift)**, dan 
 
 ---
 
-## 5. Model Data Kunci untuk 3 Shift Wali Asuh
+## 5. Model Data Kunci untuk 3 Shift Wali Asuh & *Substitute Shift*
 
-Untuk mendukung rasio **1 Wali Asuh : 8 siswa per shift (3 shift)** tanpa bentrok otoritas:
-- `care_groups` (`id`, `academic_year_id`, `name`, misal `Kelompok Asuh 01` s.d. `25`) — masing-masing menampung ~8 siswa lewat `student_enrollments.care_group_id`.
+Untuk mendukung rasio **1 Wali Asuh : 8 siswa per shift (3 shift)** sekaligus pergantian mendadak tanpa bentrok otoritas:
+- `care_groups` (`id`, `academic_year_id`, `name`, misal `Kelompok Asuh 01` s.d. `25`) — menampung ~8 siswa via `student_enrollments.care_group_id`.
 - `care_group_shift_assignments` (`id`, `care_group_id`, `user_id`, `shift_code` [`SHIFT_1` | `SHIFT_2` | `SHIFT_3`], `effective_from`, `effective_to`).
-- Dengan struktur ini, satu kelompok berisi 8 siswa dapat memiliki 3 Wali Asuh berbeda (1 per shift), dan apabila terjadi pergantian petugas shift di tengah semester, Admin cukup memperbarui penugasan shift tanpa memindahkan data siswa.
+- `shift_substitutions` (`id`, `care_group_id`, `shift_code`, `original_user_id`, `substitute_user_id`, `substitution_date`, `reason`, `approved_by`) — memberikan akses *Read* & *Write Session* sementara bagi Wali Asuh pengganti hanya pada tanggal dan shift tersebut.
+- **Pemisahan Otorisasi Backend**:
+  - `canReadStudent(user, studentId)`: **Izinkan** semua Wali Asuh yang terikat pada `care_group_id` siswa (lintas shift) agar serah terima (*handover*) informasi pengasuhan berjalan mulus.
+  - `canSubmitShiftSession(user, careGroupId, shiftCode, date)`: **Hanya izinkan** Wali Asuh yang ditugaskan pada `(careGroupId, shiftCode)` tersebut atau yang tercatat pada `shift_substitutions` aktif di tanggal tersebut.
 
 ---
 
@@ -132,25 +137,31 @@ flowchart LR
     WH -.->|"Event: student.updated\nattendance.synced"| Satelit
 ```
 
-### 6.1 Keamanan & Isolasi API Integrasi
-- **Scoped Machine-to-Machine API Key**: Setiap aplikasi eksternal memiliki `integration_clients` & `api_keys` (disimpan sebagai hash **SHA-256**) dengan izin granular:
-  - `app-kurikulum` → `students:read`, `classes:read`, `attendance:read`, `report_cards:write`
-  - `app-kesiswaan` → `students:read`, `attendance:read`, `achievements:write`, `development_notes:write`
-  - **Perlindungan Mutlak**: Catatan konseling `Rahasia BK` **tidak diekspos** melalui API integrasi eksternal secara default.
-- **Provenance & Idempotency**: Tabel `report_cards`, `achievements`, dan `development_notes` menyimpan kolom `source_app` (misal `simpes-core`, `app-kurikulum`, `app-kesiswaan`) dan `external_ref_id`. Sinkronisasi ulang dari aplikasi satelit akan melakukan *upsert* aman tanpa duplikasi dan menjaga kejelasan asal data.
+### 6.1 Keamanan, *Single Writer* & Isolasi API Integrasi
+- **Scoped Machine-to-Machine API Key**: Disimpan sebagai hash **SHA-256** dengan izin granular (`app-kurikulum` → `students:read`, `classes:read`, `attendance:read`, `report_cards:write`; `app-kesiswaan` → `students:read`, `attendance:read`, `achievements:write`, `development_notes:write`). Catatan `Rahasia BK` **tidak diekspos** melalui API integrasi eksternal.
+- **Rate Limiting & Batch Cap**: Maksimal **60 request/menit per API Key** (sliding window) dan maksimal **500 record per batch request** (`413 Payload Too Large` jika melebihi).
+- **Aturan *Single Writer* (Anti *Split-Brain*)**: Tabel `report_cards`, `achievements`, dan `development_notes` menyimpan `source_app` dan `external_ref_id`. Record dengan `source_app != 'simpes-core'` otomatis bersifat **Read-Only di UI SIMPES Core** (perubahan wajib dilakukan di aplikasi asal lalu di-sync ulang).
 
 ### 6.2 Kontrak Endpoint Inti `/api/v1` (Hemat Serverless)
-- **Incremental Pull** (hindari tarik seluruh data berulang kali):
+- **Incremental Pull** (`cursor pagination` + `updated_since`):
   - `GET /api/v1/students?updated_since=2026-12-01T00:00:00Z&cursor=...`
   - `GET /api/v1/attendance/summary?from=2026-12-01&to=2026-12-31&class_id=...`
-- **Batch Push** (1 request untuk banyak record agar hemat *invocations*):
+- **Batch Push** (maks. 500 record/request, idempotent):
   - `POST /api/v1/integrations/report-cards/batch`
   - `POST /api/v1/integrations/achievements/batch`
   - `POST /api/v1/integrations/development-notes/batch`
-- **Outgoing Webhooks** (menggantikan *polling*):
-  - Mengirim payload bertanda tangan `X-SIMPES-Signature` (HMAC-SHA256) saat `student.created`, `student.status_changed`, atau `attendance.session.synced`.
+- **Outgoing Webhooks Asinkron (Fase 3 / Opsional)**:
+  - **Dilarang** mengirim webhook secara *synchronous/blocking* di dalam request absensi (risiko timeout 10 detik Vercel Hobby). Wajib menggunakan tabel **Transactional Outbox** (`webhook_outbox`) yang diproses secara asinkron (misal via Upstash QStash atau cron worker) dengan tanda tangan `X-SIMPES-Signature` (HMAC-SHA256).
 
 ### 6.3 Dampak pada Pilihan Tech Stack
-Arsitektur **Next.js (App Router Route Handlers) + Drizzle ORM + Supabase/Neon** tetap menjadi pilihan optimal karena:
-- Route Handlers (`/app/api/v1/.../route.ts`) dapat langsung bertindak sebagai REST API murni yang dikonsumsi aplikasi eksternal (tidak terikat UI).
-- Validasi payload *batch* menggunakan **Zod** sekaligus dapat menghasilkan dokumentasi **OpenAPI/Swagger** otomatis agar tim pengembang aplikasi Kurikulum/Kesiswaan memiliki kontrak API yang jelas.
+Arsitektur **Next.js (App Router Route Handlers) + Drizzle ORM + Supabase** tetap optimal karena Route Handlers (`/app/api/v1/.../route.ts`) dapat langsung berfungsi sebagai REST API tervalidasi **Zod** dengan dokumentasi **OpenAPI/Swagger** otomatis.
+
+---
+
+## 7. Security Hardening Checklist (Wajib Sebelum Produksi)
+
+1. **Centralized Authorization Guard (`requireScope()`)**: Karena Drizzle mengakses PostgreSQL langsung (bypassing Supabase RLS), seluruh Route Handler wajib membungkus akses data siswa lewat fungsi otorisasi terpusat.
+2. **Automated IDOR Test Suite di CI**: Uji otomatis yang memverifikasi bahwa Wali Kelas `VII-A`, Wali Asuh `A-01`, Guru Mapel, dan API Key `app-kurikulum` selalu menerima `403 Forbidden` saat mencoba mengakses siswa di luar *scope* atau catatan `Rahasia BK`.
+3. **IndexedDB Data Minimization & Auto-Wipe**: Verifikasi tidak ada PII keluarga, foto siswa, atau catatan BK yang pernah ditulis ke IndexedDB/LocalStorage, dan cache bersih saat logout/`401`.
+4. **Opaque QR Token**: Pastikan QR tidak pernah berisi `student_unique_id` berurutan, melainkan `qr_token` acak 128-bit.
+5. **Proteksi Konten BK dari Admin UI**: Super Admin hanya melihat metadata audit, bukan isi teks konseling `Rahasia BK`; tambahkan enkripsi kolom konten BK (*application-level encryption*) pada Fase 2.
