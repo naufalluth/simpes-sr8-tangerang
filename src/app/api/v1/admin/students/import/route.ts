@@ -12,6 +12,7 @@ import {
 } from "@/db/schema";
 import { requireAdminActor } from "@/modules/identity-access/application/require-admin-actor";
 import { normalizeBirthDate } from "@/modules/identity-access/domain/parent-session-token";
+import { inferGradeLevelFromClassName } from "@/modules/student-registry/domain/excel-workbook-parser";
 import {
   formatStudentUniqueId,
   generateOpaqueQrToken,
@@ -31,6 +32,7 @@ const structuredStudentRowSchema = z.object({
 const importPayloadSchema = z.union([
   z.object({
     students: z.array(structuredStudentRowSchema).min(1).max(500),
+    autoCreateClassrooms: z.boolean().default(true),
   }),
   z.object({
     csvText: z.string().min(5).max(500_000),
@@ -67,6 +69,8 @@ export const POST = async (request: Request) => {
 
   let rowsToImport: NormalizedImportRow[] = [];
   const errors: Array<{ rowNumber: number; reason: string }> = [];
+  const autoCreateClassrooms =
+    "students" in parsedBody.data ? parsedBody.data.autoCreateClassrooms : false;
 
   if ("students" in parsedBody.data) {
     rowsToImport = parsedBody.data.students.map((s, idx) => ({
@@ -124,15 +128,45 @@ export const POST = async (request: Request) => {
   const yearNum = new Date().getFullYear();
 
   let importedCount = 0;
+  let createdClassroomsCount = 0;
 
   for (const row of rowsToImport) {
-    const classroomId = classByName.get(row.className.toUpperCase());
+    let classroomId = classByName.get(row.className.toUpperCase());
     if (!classroomId) {
-      errors.push({
-        rowNumber: row.rowNumber,
-        reason: `Kelas '${row.className}' tidak ditemukan pada Tahun Ajaran aktif.`,
-      });
-      continue;
+      if (autoCreateClassrooms) {
+        const cleanClassName = row.className.trim();
+        const [newClassroom] = await db
+          .insert(classrooms)
+          .values({
+            academicYearId: activeYear.id,
+            name: cleanClassName,
+            gradeLevel: inferGradeLevelFromClassName(cleanClassName),
+            homeroomTeacherId: null,
+          })
+          .onConflictDoNothing()
+          .returning({ id: classrooms.id });
+
+        if (newClassroom) {
+          classroomId = newClassroom.id;
+          classByName.set(cleanClassName.toUpperCase(), classroomId);
+          createdClassroomsCount++;
+        } else {
+          const [refetched] = await db
+            .select({ id: classrooms.id })
+            .from(classrooms)
+            .where(eq(classrooms.name, cleanClassName))
+            .limit(1);
+          classroomId = refetched?.id;
+          if (classroomId) classByName.set(cleanClassName.toUpperCase(), classroomId);
+        }
+      }
+      if (!classroomId) {
+        errors.push({
+          rowNumber: row.rowNumber,
+          reason: `Kelas '${row.className}' tidak ditemukan pada Tahun Ajaran aktif.`,
+        });
+        continue;
+      }
     }
 
     const studentUniqueId = formatStudentUniqueId(yearNum, nextSeq++);
@@ -190,6 +224,7 @@ export const POST = async (request: Request) => {
   return NextResponse.json({
     mode: "live",
     importedCount,
+    createdClassroomsCount,
     errors,
   });
 };

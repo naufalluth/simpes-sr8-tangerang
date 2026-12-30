@@ -12,42 +12,16 @@ import {
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
+import {
+  parseStudentWorkbook,
+  type ParsedStudentImportRow,
+} from "@/modules/student-registry/domain/excel-workbook-parser";
 
 interface ClassroomOption {
   id: string;
   name: string;
   gradeLevel: number;
 }
-
-interface ParsedStudentRow {
-  fullName: string;
-  gender: "L" | "P";
-  className: string;
-  nisn?: string;
-  birthPlace?: string;
-  birthDate?: string;
-  emergencyContact?: string;
-}
-
-const getCell = (row: Record<string, unknown>, keys: string[]): string => {
-  const lowered = new Map(
-    Object.entries(row).map(([k, v]) => [k.trim().toLowerCase(), v]),
-  );
-  for (const key of keys) {
-    const val = lowered.get(key);
-    if (val !== undefined && val !== null && String(val).trim() !== "") {
-      return String(val).trim();
-    }
-  }
-  return "";
-};
-
-const normalizeGender = (raw: string): "L" | "P" | null => {
-  const v = raw.trim().toUpperCase();
-  if (v === "L" || v === "LAKI-LAKI" || v === "LAKI" || v === "M") return "L";
-  if (v === "P" || v === "PEREMPUAN" || v === "F") return "P";
-  return null;
-};
 
 export const StudentOnboardingPanel = ({
   onStudentsChanged,
@@ -68,11 +42,17 @@ export const StudentOnboardingPanel = ({
 
   // Excel / CSV file upload state
   const [fileName, setFileName] = useState<string>("");
-  const [parsedRows, setParsedRows] = useState<ParsedStudentRow[]>([]);
+  const [parsedRows, setParsedRows] = useState<ParsedStudentImportRow[]>([]);
+  const [detectedFormat, setDetectedFormat] = useState<
+    "FLAT_TEMPLATE" | "MULTI_SHEET_ATTENDANCE" | null
+  >(null);
+  const [detectedSheetCount, setDetectedSheetCount] = useState<number>(0);
+  const [autoCreateClassrooms, setAutoCreateClassrooms] = useState<boolean>(true);
   const [parseWarnings, setParseWarnings] = useState<string[]>([]);
   const [importing, setImporting] = useState(false);
   const [importResult, setImportResult] = useState<{
     importedCount: number;
+    createdClassroomsCount?: number;
     errors: Array<{ rowNumber: number; reason: string }>;
   } | null>(null);
 
@@ -165,53 +145,22 @@ export const StudentOnboardingPanel = ({
     try {
       const buffer = await file.arrayBuffer();
       const workbook = XLSX.read(buffer, { type: "array" });
-      const firstSheetName = workbook.SheetNames[0];
-      if (!firstSheetName) {
-        toast.error("File Excel tidak memiliki sheet.");
-        return;
+      const parsed = parseStudentWorkbook(workbook);
+
+      setParsedRows(parsed.students);
+      setDetectedFormat(parsed.format);
+      setDetectedSheetCount(parsed.sheetCount);
+      setParseWarnings(parsed.warnings);
+
+      if (parsed.format === "MULTI_SHEET_ATTENDANCE") {
+        toast.success(
+          `Format Multi-Sheet SR 8 terdeteksi: ${parsed.students.length} siswa dari ${parsed.sheetCount} rombel.`,
+        );
+      } else {
+        toast.success(
+          `Terbaca ${parsed.students.length} baris siswa siap diimpor dari ${file.name}.`,
+        );
       }
-      const sheet = workbook.Sheets[firstSheetName];
-      const rawRows = XLSX.utils.sheet_to_json<Record<string, unknown>>(sheet, {
-        defval: "",
-      });
-
-      const valid: ParsedStudentRow[] = [];
-      const warnings: string[] = [];
-
-      rawRows.forEach((raw, idx) => {
-        const excelRow = idx + 2;
-        const name = getCell(raw, ["nama_lengkap", "full_name", "nama", "nama siswa"]);
-        const rawGender = getCell(raw, ["jenis_kelamin", "gender", "jk", "l/p"]);
-        const cls = getCell(raw, ["kelas", "class_name", "rombel", "class"]);
-        const rowNisn = getCell(raw, ["nisn"]);
-        const rowBirthPlace = getCell(raw, ["tempat_lahir", "birth_place"]);
-        const rowBirthDate = getCell(raw, ["tanggal_lahir", "birth_date", "tgl_lahir"]);
-        const rowContact = getCell(raw, ["kontak_wali", "emergency_contact", "no_hp_wali", "telepon"]);
-
-        if (!name && !cls) return; // skip empty trailing rows
-
-        const g = normalizeGender(rawGender);
-        if (!name || !g || !cls) {
-          warnings.push(
-            `Baris ${excelRow}: dilewati (nama, jenis kelamin L/P, atau kelas tidak lengkap).`,
-          );
-          return;
-        }
-
-        valid.push({
-          fullName: name,
-          gender: g,
-          className: cls,
-          nisn: rowNisn || undefined,
-          birthPlace: rowBirthPlace || undefined,
-          birthDate: rowBirthDate || undefined,
-          emergencyContact: rowContact || undefined,
-        });
-      });
-
-      setParsedRows(valid);
-      setParseWarnings(warnings);
-      toast.success(`Terbaca ${valid.length} baris siswa siap diimpor dari ${file.name}.`);
     } catch {
       toast.error("Gagal membaca file. Pastikan format .xlsx, .xls, atau .csv valid.");
     }
@@ -224,10 +173,14 @@ export const StudentOnboardingPanel = ({
       const res = await fetch("/api/v1/admin/students/import", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ students: parsedRows }),
+        body: JSON.stringify({
+          students: parsedRows,
+          autoCreateClassrooms,
+        }),
       });
       const data = (await res.json().catch(() => ({}))) as {
         importedCount?: number;
+        createdClassroomsCount?: number;
         errors?: Array<{ rowNumber: number; reason: string }>;
         error?: string;
       };
@@ -238,14 +191,21 @@ export const StudentOnboardingPanel = ({
       }
       setImportResult({
         importedCount: data.importedCount ?? 0,
+        createdClassroomsCount: data.createdClassroomsCount ?? 0,
         errors: data.errors ?? [],
       });
+      const extraClassInfo =
+        (data.createdClassroomsCount ?? 0) > 0
+          ? ` (${data.createdClassroomsCount} rombel baru dibuat otomatis)`
+          : "";
       toast.success(
-        `${data.importedCount ?? 0} siswa berhasil diimpor beserta ID unik & kartu QR 128-bit.`,
+        `${data.importedCount ?? 0} siswa berhasil diimpor${extraClassInfo} beserta ID unik & kartu QR 128-bit.`,
       );
       if ((data.importedCount ?? 0) > 0) {
         setParsedRows([]);
         setFileName("");
+        setDetectedFormat(null);
+        setDetectedSheetCount(0);
         onStudentsChanged?.();
       }
     } finally {
@@ -419,6 +379,26 @@ export const StudentOnboardingPanel = ({
 
         {parsedRows.length > 0 ? (
           <div className="space-y-3">
+            {detectedFormat === "MULTI_SHEET_ATTENDANCE" ? (
+              <div className="rounded-xl border border-[var(--accent)]/30 bg-[var(--accent-soft)] px-3.5 py-2.5 text-xs text-[var(--accent)] font-medium">
+                Format <strong>Multi-Sheet Absensi SR 8</strong> terdeteksi:{" "}
+                <strong>{parsedRows.length} siswa</strong> dari{" "}
+                <strong>{detectedSheetCount} rombel</strong> siap diimpor langsung.
+              </div>
+            ) : null}
+
+            <label className="flex items-center gap-2 text-xs text-[var(--text-primary)] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={autoCreateClassrooms}
+                onChange={(e) => setAutoCreateClassrooms(e.target.checked)}
+                className="rounded border-[var(--border-default)]"
+              />
+              <span>
+                Otomatis buat rombel/kelas baru jika belum ada di SIMPES (contoh: 7.1, 10.1)
+              </span>
+            </label>
+
             <div className="overflow-x-auto rounded-xl border border-[var(--border-default)]">
               <table className="w-full text-xs">
                 <thead className="bg-[var(--bg-canvas)] text-[var(--text-muted)]">
