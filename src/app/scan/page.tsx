@@ -17,6 +17,7 @@ import { Suspense, useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Drawer } from "vaul";
 import { QrCameraViewport } from "@/components/attendance/qr-camera-viewport";
+import { StatusPickerModal } from "@/components/attendance/status-picker-modal";
 import {
   offlineDb,
   wipeOfflineDatabase,
@@ -101,6 +102,7 @@ function ScanAttendanceContent() {
   const [gpsStatus, setGpsStatus] = useState<string>("Mengambil GPS...");
   const [syncing, setSyncing] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [statusPickerStudent, setStatusPickerStudent] = useState<OfflineRosterStudent | null>(null);
   const [syncReport, setSyncReport] = useState<SyncReport | null>(null);
 
   const loadLocalAndSyncRoster = useCallback(async () => {
@@ -237,27 +239,6 @@ function ScanAttendanceContent() {
     },
     [scannedMap, sessionId],
   );
-
-  const handleMarkNonPresent = async (student: OfflineRosterStudent) => {
-    const choice = window.prompt(
-      `Tandai status ${student.shortName} — ketik S (Sakit), I (Izin), D (Dispensasi), atau A (Alpha):`,
-      "S",
-    );
-    if (!choice) return;
-    const map: Record<string, OfflineAttendanceScan["status"]> = {
-      S: "SICK",
-      I: "EXCUSED",
-      D: "DISPENSATION",
-      A: "ABSENT",
-    };
-    const status = map[choice.trim().toUpperCase()];
-    if (!status) {
-      toast.warning("Kode tidak dikenali. Gunakan S, I, D, atau A.");
-      return;
-    }
-    const notes = window.prompt("Keterangan singkat (opsional):") ?? undefined;
-    await recordStudentLocally(student, "MANUAL_FALLBACK", status, notes?.trim() || undefined);
-  };
 
   const handleQrToken = useCallback(
     async (qrToken: string) => {
@@ -513,10 +494,10 @@ function ScanAttendanceContent() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleMarkNonPresent(student)}
+                        onClick={() => setStatusPickerStudent(student)}
                         className="px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold text-[var(--status-late)] hover:bg-[var(--status-late-bg)] cursor-pointer active:scale-95"
                       >
-                        S/I/A
+                        S/I/A/P
                       </button>
                     </div>
                   ) : (
@@ -605,6 +586,16 @@ function ScanAttendanceContent() {
           </Drawer.Content>
         </Drawer.Portal>
       </Drawer.Root>
+
+      {/* Animated Status Picker Modal (S/I/A/P/D/T) */}
+      <StatusPickerModal
+        student={statusPickerStudent}
+        onClose={() => setStatusPickerStudent(null)}
+        onConfirm={async (student, status, notes) => {
+          await recordStudentLocally(student, "MANUAL_FALLBACK", status, notes);
+          setStatusPickerStudent(null);
+        }}
+      />
     </div>
   );
 }
