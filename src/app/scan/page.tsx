@@ -75,6 +75,28 @@ const captureCurrentGps = (): Promise<{
     );
   });
 
+interface ScheduleOptions {
+  assignments: Array<{
+    id: string;
+    teacherName: string;
+    classroomId: string;
+    className: string;
+    subjectId: string;
+    subjectCode: string;
+    subjectName: string;
+  }>;
+  classrooms: Array<{
+    id: string;
+    name: string;
+    gradeLevel: number;
+  }>;
+  subjects: Array<{
+    id: string;
+    code: string;
+    name: string;
+  }>;
+}
+
 function ScanAttendanceContent() {
   const searchParams = useSearchParams();
   const initialTypeParam = searchParams.get("type");
@@ -94,9 +116,22 @@ function ScanAttendanceContent() {
   const [sessionSlot, setSessionSlot] = useState<number>(
     Number.isFinite(initialSlotParam) && initialSlotParam >= 1 ? initialSlotParam : 1,
   );
-  const [classroomId] = useState<string | null>(hasScheduleContext ? initialClassroomId : null);
-  const [subjectId] = useState<string | null>(hasScheduleContext ? initialSubjectId : null);
-  const [scheduleLabel] = useState<string | null>(hasScheduleContext ? initialLabel : null);
+  const [classroomId, setClassroomId] = useState<string | null>(
+    hasScheduleContext ? initialClassroomId : null,
+  );
+  const [subjectId, setSubjectId] = useState<string | null>(
+    hasScheduleContext ? initialSubjectId : null,
+  );
+  const [scheduleLabel, setScheduleLabel] = useState<string | null>(
+    hasScheduleContext ? initialLabel : null,
+  );
+  const [scheduleOptions, setScheduleOptions] = useState<ScheduleOptions>({
+    assignments: [],
+    classrooms: [],
+    subjects: [],
+  });
+  const [substituteMode, setSubstituteMode] = useState(false);
+  const [selectedAssignmentId, setSelectedAssignmentId] = useState("");
   const [filter, setFilter] = useState<"missing" | "done">("missing");
   const [flashState, setFlashState] = useState<"idle" | "ok" | "warn">("idle");
   const [gpsStatus, setGpsStatus] = useState<string>("Mengambil GPS...");
@@ -105,8 +140,25 @@ function ScanAttendanceContent() {
   const [statusPickerStudent, setStatusPickerStudent] = useState<OfflineRosterStudent | null>(null);
   const [syncReport, setSyncReport] = useState<SyncReport | null>(null);
 
+  useEffect(() => {
+    let active = true;
+    fetch("/api/v1/schedules/my-options")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: ScheduleOptions | null) => {
+        if (active && data) setScheduleOptions(data);
+      })
+      .catch(() => {
+        // Offline mode: ignore options fetch failure
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const loadLocalAndSyncRoster = useCallback(async () => {
     const today = new Date().toISOString().slice(0, 10);
+    const activeClassroomKey = sessionType === "SUBJECT" ? classroomId : null;
+    const activeSubjectKey = sessionType === "SUBJECT" ? subjectId : null;
 
     // 1. Ensure active local draft session exists in IndexedDB (scoped by sessionType/classroom/subject)
     let draft = await offlineDb.sessionDrafts
@@ -115,9 +167,9 @@ function ScanAttendanceContent() {
       .filter(
         (d) =>
           !d.synced &&
-          d.sessionType === (hasScheduleContext ? "SUBJECT" : "DAILY_IN") &&
-          (d.classroomId ?? null) === (hasScheduleContext ? initialClassroomId : null) &&
-          (d.subjectId ?? null) === (hasScheduleContext ? initialSubjectId : null),
+          d.sessionType === sessionType &&
+          (d.classroomId ?? null) === activeClassroomKey &&
+          (d.subjectId ?? null) === activeSubjectKey,
       )
       .first();
 
@@ -126,10 +178,10 @@ function ScanAttendanceContent() {
       setGpsStatus(gps ? `GPS Aktif (±${Math.round(gps.accuracyMeters)}m)` : "GPS Nonaktif");
       draft = {
         clientSessionId: crypto.randomUUID(),
-        sessionType: hasScheduleContext ? "SUBJECT" : "DAILY_IN",
+        sessionType,
         sessionDate: today,
-        classroomId: hasScheduleContext ? (initialClassroomId ?? undefined) : undefined,
-        subjectId: hasScheduleContext ? (initialSubjectId ?? undefined) : undefined,
+        classroomId: activeClassroomKey ?? undefined,
+        subjectId: activeSubjectKey ?? undefined,
         startedAtIso: new Date().toISOString(),
         startLat: gps?.lat,
         startLng: gps?.lng,
@@ -170,7 +222,7 @@ function ScanAttendanceContent() {
     } catch {
       // Offline mode: keep IndexedDB cached roster
     }
-  }, [hasScheduleContext, initialClassroomId, initialSubjectId]);
+  }, [sessionType, classroomId, subjectId]);
 
   useEffect(() => {
     loadLocalAndSyncRoster();
@@ -270,6 +322,11 @@ function ScanAttendanceContent() {
       return;
     }
 
+    if (sessionType === "SUBJECT" && (!classroomId || !subjectId)) {
+      toast.warning("Pilih Kelas dan Mata Pelajaran terlebih dahulu sebelum sinkronisasi sesi mapel.");
+      return;
+    }
+
     setSyncing(true);
     try {
       const draft = await offlineDb.sessionDrafts.get(sessionId);
@@ -362,32 +419,149 @@ function ScanAttendanceContent() {
       ) : null}
 
       {/* Dynamic Session Context Selector */}
-      <div className="max-w-5xl w-full mx-auto px-4 pt-3 flex flex-wrap gap-2">
-        <select
-          aria-label="Pilih Jenis Sesi"
-          value={sessionType}
-          disabled={hasScheduleContext}
-          onChange={(e) => setSessionType(e.target.value as typeof sessionType)}
-          className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] disabled:opacity-75"
-        >
-          <option value="DAILY_IN">Harian — Masuk Pagi</option>
-          <option value="DAILY_OUT">Harian — Pulang</option>
-          <option value="SUBJECT">Sesi Mata Pelajaran (Guru Mapel)</option>
-        </select>
-        {sessionType === "SUBJECT" ? (
+      <div className="max-w-5xl w-full mx-auto px-4 pt-3 space-y-2.5">
+        <div className="flex flex-wrap gap-2">
           <select
-            aria-label="Pilih Jam Pelajaran"
-            value={sessionSlot}
+            aria-label="Pilih Jenis Sesi"
+            value={sessionType}
             disabled={hasScheduleContext}
-            onChange={(e) => setSessionSlot(Number(e.target.value))}
+            onChange={(e) => {
+              const nextType = e.target.value as typeof sessionType;
+              setSessionType(nextType);
+              if (nextType !== "SUBJECT") {
+                setClassroomId(null);
+                setSubjectId(null);
+                setScheduleLabel(null);
+                setSelectedAssignmentId("");
+              }
+            }}
             className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] disabled:opacity-75"
           >
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((slot) => (
-              <option key={slot} value={slot}>
-                Jam Pelajaran #{slot}
-              </option>
-            ))}
+            <option value="DAILY_IN">Harian — Masuk Pagi</option>
+            <option value="DAILY_OUT">Harian — Pulang</option>
+            <option value="SUBJECT">Sesi Mata Pelajaran (Guru Mapel)</option>
           </select>
+          {sessionType === "SUBJECT" ? (
+            <select
+              aria-label="Pilih Jam Pelajaran"
+              value={sessionSlot}
+              disabled={hasScheduleContext}
+              onChange={(e) => setSessionSlot(Number(e.target.value))}
+              className="px-3 py-1.5 text-xs font-semibold rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] disabled:opacity-75"
+            >
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((slot) => (
+                <option key={slot} value={slot}>
+                  Jam Pelajaran #{slot}
+                </option>
+              ))}
+            </select>
+          ) : null}
+        </div>
+
+        {/* Manual SUBJECT Class & Subject Picker (including Substitute / Extra Class Mode) */}
+        {sessionType === "SUBJECT" && !hasScheduleContext ? (
+          <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-[var(--text-primary)]">
+                Pilih Kelas &amp; Mata Pelajaran (Menyalakan Live Beacon)
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setSubstituteMode((prev) => !prev);
+                  setSelectedAssignmentId("");
+                }}
+                className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                {substituteMode ? "Kembali ke Penugasan Saya" : "Mode Guru Pengganti / Kelas Lain"}
+              </button>
+            </div>
+
+            {!substituteMode && scheduleOptions.assignments.length > 0 ? (
+              <select
+                aria-label="Pilih Penugasan Guru Mapel"
+                value={selectedAssignmentId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setSelectedAssignmentId(id);
+                  const found = scheduleOptions.assignments.find((a) => a.id === id);
+                  if (found) {
+                    setClassroomId(found.classroomId);
+                    setSubjectId(found.subjectId);
+                    setScheduleLabel(`${found.subjectName} • Kelas ${found.className}`);
+                  } else {
+                    setClassroomId(null);
+                    setSubjectId(null);
+                    setScheduleLabel(null);
+                  }
+                }}
+                className="w-full px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+              >
+                <option value="">-- Pilih Penugasan (Kelas &amp; Mapel) --</option>
+                {scheduleOptions.assignments.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    Kelas {a.className} • {a.subjectCode} ({a.subjectName})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <select
+                  aria-label="Pilih Kelas"
+                  value={classroomId ?? ""}
+                  onChange={(e) => {
+                    const nextClsId = e.target.value || null;
+                    setClassroomId(nextClsId);
+                    const cls = scheduleOptions.classrooms.find((c) => c.id === nextClsId);
+                    const sub = scheduleOptions.subjects.find((s) => s.id === subjectId);
+                    setScheduleLabel(
+                      cls && sub ? `${sub.name} • Kelas ${cls.name}` : null,
+                    );
+                  }}
+                  className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+                >
+                  <option value="">-- Pilih Kelas --</option>
+                  {scheduleOptions.classrooms.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      Kelas {c.name}
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  aria-label="Pilih Mata Pelajaran"
+                  value={subjectId ?? ""}
+                  onChange={(e) => {
+                    const nextSubId = e.target.value || null;
+                    setSubjectId(nextSubId);
+                    const cls = scheduleOptions.classrooms.find((c) => c.id === classroomId);
+                    const sub = scheduleOptions.subjects.find((s) => s.id === nextSubId);
+                    setScheduleLabel(
+                      cls && sub ? `${sub.name} • Kelas ${cls.name}` : null,
+                    );
+                  }}
+                  className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+                >
+                  <option value="">-- Pilih Mata Pelajaran --</option>
+                  {scheduleOptions.subjects.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.code} — {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {scheduleLabel ? (
+              <p className="text-[11px] text-[var(--status-present)] font-medium">
+                Konteks aktif: {scheduleLabel} • Jam #{sessionSlot} (roster otomatis difilter ke kelas ini).
+              </p>
+            ) : (
+              <p className="text-[11px] text-[var(--text-muted)]">
+                Wajib pilih Kelas dan Mapel agar sinkronisasi menyalakan Live Teaching Beacon di Dashboard.
+              </p>
+            )}
+          </div>
         ) : null}
       </div>
 
