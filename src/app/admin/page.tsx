@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Ban,
   Copy,
+  Crosshair,
   FileSpreadsheet,
   KeyRound,
   MapPin,
@@ -77,6 +78,31 @@ export default function AdminPanelPage() {
       return;
     }
     toast.success(`Kartu lama dinonaktifkan. Kartu versi #${data.newCardVersion} aktif.`);
+  };
+
+  const handleCaptureCurrentGps = () => {
+    if (!("geolocation" in navigator)) {
+      toast.error("Perangkat/browser ini tidak mendukung GPS Geolocation.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lng = Number(pos.coords.longitude.toFixed(6));
+        setSettings((prev) => ({
+          ...prev,
+          geofenceLat: lat,
+          geofenceLng: lng,
+        }));
+        toast.success(
+          `Titik GPS terekam: ${lat}, ${lng} (±${Math.round(pos.coords.accuracy)}m). Klik Simpan untuk menerapkan.`,
+        );
+      },
+      () => {
+        toast.error("Gagal mendapatkan izin atau sinyal GPS. Pastikan lokasi aktif.");
+      },
+      { enableHighAccuracy: true, timeout: 10000 },
+    );
   };
 
   const handleSaveSettings = async (e: FormEvent) => {
@@ -374,12 +400,21 @@ export default function AdminPanelPage() {
                 />
               </div>
             </div>
-            <button
-              type="submit"
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] min-h-[40px]"
-            >
-              <MapPin className="w-4 h-4" /> Simpan Pengaturan Sekolah
-            </button>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleCaptureCurrentGps}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-canvas)] text-xs font-semibold cursor-pointer active:scale-[0.97] min-h-[40px]"
+              >
+                <Crosshair className="w-4 h-4 text-[var(--accent)]" /> Gunakan Lokasi GPS Saya Sekarang
+              </button>
+              <button
+                type="submit"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-[0.97] min-h-[40px]"
+              >
+                <MapPin className="w-4 h-4" /> Simpan Pengaturan Sekolah
+              </button>
+            </div>
           </form>
         ) : null}
 

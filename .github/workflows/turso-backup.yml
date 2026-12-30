@@ -1,0 +1,54 @@
+name: Daily Turso Backup
+
+on:
+  schedule:
+    # 03:00 WIB (20:00 UTC) setiap hari
+    - cron: "0 20 * * *"
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Check Turso secrets
+        id: check_secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "NOTICE: Set DATABASE_URL dan DATABASE_AUTH_TOKEN di GitHub Repository Secrets untuk mengaktifkan backup otomatis Turso."
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Install dependencies
+        if: steps.check_secrets.outputs.configured == 'true'
+        run: npm ci
+
+      - name: Run and verify Turso snapshot backup
+        if: steps.check_secrets.outputs.configured == 'true'
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DATABASE_AUTH_TOKEN: ${{ secrets.DATABASE_AUTH_TOKEN }}
+        run: |
+          node scripts/backup-turso.mjs
+          LATEST=$(ls -t backups/simpes-backup-*.json.gz | head -n 1)
+          node scripts/backup-turso.mjs --verify "$LATEST"
+
+      - name: Upload backup artifact (30 days retention)
+        if: steps.check_secrets.outputs.configured == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: simpes-turso-backup-${{ github.run_id }}
+          path: backups/simpes-backup-*.json.gz
+          retention-days: 30
