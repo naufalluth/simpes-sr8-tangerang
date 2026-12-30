@@ -2,6 +2,8 @@
 
 import {
   ArrowLeft,
+  Ban,
+  Copy,
   FileSpreadsheet,
   KeyRound,
   MapPin,
@@ -97,6 +99,34 @@ export default function AdminPanelPage() {
     "app-msgc-bk",
   );
   const [issuedKey, setIssuedKey] = useState<string | null>(null);
+  const [apiKeysList, setApiKeysList] = useState<
+    Array<{
+      id: string;
+      clientCode: string;
+      clientName: string;
+      keyPrefix: string;
+      scopes: string[];
+      expiresAtIso: string;
+      revokedAtIso: string | null;
+      lastUsedAtIso: string | null;
+      createdAtIso: string;
+    }>
+  >([]);
+
+  const loadApiKeys = async () => {
+    const res = await fetch("/api/v1/admin/integrations/keys");
+    if (res.ok) {
+      const data = (await res.json()) as { keys: typeof apiKeysList };
+      setApiKeysList(data.keys ?? []);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === "integrations") {
+      void loadApiKeys();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab]);
 
   const DEFAULT_CLIENT_SCOPES: Record<typeof intClient, string[]> = {
     "app-msgc-bk": ["students:read", "attendance:read", "development_notes:write"],
@@ -122,6 +152,29 @@ export default function AdminPanelPage() {
     }
     setIssuedKey(data.rawKey);
     toast.success(`API Key untuk ${intClient} diterbitkan (berlaku 90 hari).`);
+    await loadApiKeys();
+  };
+
+  const handleRevokeApiKey = async (id: string) => {
+    const res = await fetch(`/api/v1/admin/integrations/keys?id=${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    if (!res.ok) {
+      toast.error("Gagal mencabut API Key.");
+      return;
+    }
+    toast.success("API Key berhasil dicabut.");
+    await loadApiKeys();
+  };
+
+  const handleCopyIssuedKey = async () => {
+    if (!issuedKey) return;
+    try {
+      await navigator.clipboard.writeText(issuedKey);
+      toast.success("API Key disalin ke clipboard.");
+    } catch {
+      toast.error("Gagal menyalin otomatis. Silakan blok & salin manual.");
+    }
   };
 
   const TABS: Array<{ id: AdminTab; label: string; icon: typeof Upload }> = [
@@ -368,13 +421,86 @@ export default function AdminPanelPage() {
               <KeyRound className="w-4 h-4" /> Terbitkan API Key Baru
             </button>
             {issuedKey ? (
-              <div className="p-3.5 rounded-xl bg-[var(--status-late-bg)] text-[var(--status-late)] text-xs space-y-1">
-                <div className="font-bold">Salin API Key sekarang (hanya tampil satu kali):</div>
+              <div className="p-3.5 rounded-xl bg-[var(--status-late-bg)] text-[var(--status-late)] text-xs space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-bold">Salin API Key sekarang (hanya tampil satu kali):</div>
+                  <button
+                    type="button"
+                    onClick={handleCopyIssuedKey}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-default)] text-[11px] font-semibold cursor-pointer active:scale-95"
+                  >
+                    <Copy className="w-3 h-3" /> Salin Kunci
+                  </button>
+                </div>
                 <div className="font-mono-tabular break-all bg-black/10 p-2 rounded-lg text-[var(--text-primary)]">
                   {issuedKey}
                 </div>
               </div>
             ) : null}
+
+            {/* Daftar Kunci API Integrasi */}
+            <div className="pt-4 border-t border-[var(--border-default)] space-y-2.5">
+              <div className="flex items-center justify-between">
+                <h3 className="font-bold text-xs uppercase tracking-wide text-[var(--text-muted)]">
+                  Daftar Kunci API Integrasi ({apiKeysList.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={loadApiKeys}
+                  className="text-[11px] font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                >
+                  Muat ulang
+                </button>
+              </div>
+              {apiKeysList.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)] py-2">
+                  Belum ada API Key yang diterbitkan.
+                </p>
+              ) : (
+                <div className="divide-y divide-[var(--border-default)]">
+                  {apiKeysList.map((k) => {
+                    const isRevoked = Boolean(k.revokedAtIso);
+                    const isExpired = !isRevoked && new Date(k.expiresAtIso).getTime() < Date.now();
+                    return (
+                      <div key={k.id} className="py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-bold">{k.clientCode}</span>
+                            <code className="text-[10px] font-mono-tabular px-1.5 py-0.5 rounded bg-[var(--bg-canvas)] border border-[var(--border-default)]">
+                              {k.keyPrefix}…
+                            </code>
+                            <span
+                              className={`text-[10px] font-semibold px-2 py-0.5 rounded-full ${
+                                isRevoked || isExpired
+                                  ? "bg-rose-500/15 text-rose-600 dark:text-rose-400"
+                                  : "bg-[var(--status-present-bg)] text-[var(--status-present)]"
+                              }`}
+                            >
+                              {isRevoked ? "Dicabut" : isExpired ? "Kadaluarsa" : "Aktif"}
+                            </span>
+                          </div>
+                          <div className="text-[11px] text-[var(--text-muted)]">
+                            Exp: {new Date(k.expiresAtIso).toLocaleDateString("id-ID")}
+                            {k.lastUsedAtIso
+                              ? ` • Terakhir dipakai: ${new Date(k.lastUsedAtIso).toLocaleString("id-ID")}`
+                              : " • Belum pernah dipakai"}
+                          </div>
+                        </div>
+                        {!isRevoked ? (
+                          <button
+                            type="button"
+                            onClick={() => handleRevokeApiKey(k.id)}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-rose-600 dark:text-rose-400 text-[11px] font-semibold cursor-pointer active:scale-95"
+                          >
+                            <Ban className="w-3 h-3" /> Cabut
+                          </button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </form>
         ) : null}
 

@@ -1,4 +1,4 @@
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db/client";
@@ -81,9 +81,33 @@ export const POST = async (request: Request) => {
       continue;
     }
 
-    await db
-      .insert(developmentNotes)
-      .values({
+    const [existing] = await db
+      .select({ id: developmentNotes.id })
+      .from(developmentNotes)
+      .where(
+        and(
+          eq(developmentNotes.sourceApp, auth.client.clientCode),
+          eq(developmentNotes.externalRefId, item.externalRefId),
+        ),
+      )
+      .limit(1);
+
+    if (existing) {
+      await db
+        .update(developmentNotes)
+        .set({
+          studentId,
+          academicYearId: activeYear.id,
+          category: item.category,
+          visibility: item.visibility,
+          title: item.title,
+          content: item.content,
+          followUpStatus: item.followUpStatus,
+          updatedAt: new Date(),
+        })
+        .where(eq(developmentNotes.id, existing.id));
+    } else {
+      await db.insert(developmentNotes).values({
         studentId,
         academicYearId: activeYear.id,
         category: item.category,
@@ -93,8 +117,8 @@ export const POST = async (request: Request) => {
         followUpStatus: item.followUpStatus,
         sourceApp: auth.client.clientCode,
         externalRefId: item.externalRefId,
-      })
-      .onConflictDoNothing();
+      });
+    }
     upsertedCount++;
   }
 
