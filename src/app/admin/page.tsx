@@ -24,6 +24,7 @@ import { ClassroomsAndAssignmentsPanel } from "@/components/admin/classrooms-and
 import { PermissionMatrixPanel } from "@/components/admin/permission-matrix-panel";
 import { StaffAndAcademicPanel } from "@/components/admin/staff-and-academic-panel";
 import { StudentOnboardingPanel } from "@/components/admin/student-onboarding-panel";
+import type { RoleCrudCapabilities } from "@/modules/identity-access/domain/crud-policy";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
 
 type AdminTab = "csv" | "classrooms" | "qr" | "staff" | "matrix" | "settings" | "integrations" | "audit";
@@ -31,6 +32,8 @@ type AdminTab = "csv" | "classrooms" | "qr" | "staff" | "matrix" | "settings" | 
 export default function AdminPanelPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>("csv");
   const [students, setStudents] = useState<StudentDirectoryItem[]>([]);
+  const [capabilities, setCapabilities] = useState<RoleCrudCapabilities | undefined>(undefined);
+  const [roles, setRoles] = useState<string[]>([]);
 
   // Tab 2: QR Revoke
   const [revokeStudentId, setRevokeStudentId] = useState("");
@@ -48,18 +51,31 @@ export default function AdminPanelPage() {
 
   useEffect(() => {
     const hydrate = async () => {
-      const [stuRes, setRes] = await Promise.all([
-        fetch("/api/v1/students"),
-        fetch("/api/v1/admin/settings"),
-      ]);
+      const meRes = await fetch("/api/v1/auth/me");
+      let caps: RoleCrudCapabilities | undefined;
+      if (meRes.ok) {
+        const me = (await meRes.json()) as {
+          authorization?: { roles?: string[] };
+          capabilities?: RoleCrudCapabilities;
+        };
+        caps = me.capabilities;
+        setCapabilities(caps);
+        setRoles(me.authorization?.roles ?? []);
+      }
+
+      const stuRes = await fetch("/api/v1/students");
       if (stuRes.ok) {
         const d = (await stuRes.json()) as { students: StudentDirectoryItem[] };
         setStudents(d.students);
         if (d.students[0]) setRevokeStudentId(d.students[0].id);
       }
-      if (setRes.ok) {
-        const s = (await setRes.json()) as { settings: typeof settings };
-        if (s.settings) setSettings(s.settings);
+
+      if (!caps || caps.canManageStaff) {
+        const setRes = await fetch("/api/v1/admin/settings");
+        if (setRes.ok) {
+          const s = (await setRes.json()) as { settings: typeof settings };
+          if (s.settings) setSettings(s.settings);
+        }
       }
     };
     hydrate();
@@ -203,16 +219,39 @@ export default function AdminPanelPage() {
     }
   };
 
-  const TABS: Array<{ id: AdminTab; label: string; icon: typeof Upload }> = [
-    { id: "csv", label: "Tambah & Impor Siswa", icon: FileSpreadsheet },
-    { id: "classrooms", label: "Rombel & Guru", icon: School },
-    { id: "qr", label: "Revoke Kartu QR", icon: RefreshCcw },
-    { id: "staff", label: "Staf & TA", icon: Users },
-    { id: "matrix", label: "Matriks Izin", icon: SlidersHorizontal },
-    { id: "settings", label: "Geofencing & Policy", icon: MapPin },
-    { id: "integrations", label: "API Key Satelit", icon: KeyRound },
-    { id: "audit", label: "Audit Log", icon: ScrollText },
+  const ALL_TABS: Array<{ id: AdminTab; label: string; icon: typeof Upload; visible: boolean }> = [
+    {
+      id: "csv",
+      label: capabilities?.canCreateStudent ? "Tambah & Impor Siswa" : "Data Siswa",
+      icon: FileSpreadsheet,
+      visible:
+        !capabilities ||
+        capabilities.canCreateStudent ||
+        capabilities.canEditStudentFull ||
+        capabilities.canEditHomeroomStudentBio,
+    },
+    {
+      id: "classrooms",
+      label: "Rombel & Guru",
+      icon: School,
+      visible: !capabilities || capabilities.canManageClassroomsAndSchedules,
+    },
+    { id: "qr", label: "Revoke Kartu QR", icon: RefreshCcw, visible: !capabilities || capabilities.canManageStaff },
+    { id: "staff", label: "Staf & TA", icon: Users, visible: !capabilities || capabilities.canManageStaff },
+    { id: "matrix", label: "Matriks Izin", icon: SlidersHorizontal, visible: !capabilities || capabilities.canManageStaff },
+    { id: "settings", label: "Geofencing & Policy", icon: MapPin, visible: !capabilities || capabilities.canManageStaff },
+    { id: "integrations", label: "API Key Satelit", icon: KeyRound, visible: !capabilities || capabilities.canManageStaff },
+    { id: "audit", label: "Audit Log", icon: ScrollText, visible: !capabilities || capabilities.canManageStaff },
   ];
+
+  const TABS = ALL_TABS.filter((t) => t.visible);
+
+  useEffect(() => {
+    if (TABS.length > 0 && !TABS.some((t) => t.id === activeTab)) {
+      setActiveTab(TABS[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [capabilities]);
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)] pb-12">
@@ -226,14 +265,16 @@ export default function AdminPanelPage() {
             <ArrowLeft className="w-4 h-4" />
           </Link>
           <div>
-            <h1 className="font-bold text-sm lg:text-base leading-tight">Panel Admin SR 8</h1>
+            <h1 className="font-bold text-sm lg:text-base leading-tight">
+              {capabilities?.canManageStaff ? "Panel Admin SR 8" : "Panel Manajemen SR 8"}
+            </h1>
             <p className="text-[11px] text-[var(--text-muted)]">
-              Tambah &amp; Impor Siswa, Rombel &amp; Guru, Kartu QR &amp; Geofencing
+              {roles.length > 0 ? `Akses: ${roles.join(" • ")}` : "Manajemen Data & Operasional Sesuai Role"}
             </p>
           </div>
         </div>
         <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-semibold">
-          <ShieldAlert className="w-3.5 h-3.5" /> Admin Guard
+          <ShieldAlert className="w-3.5 h-3.5" /> {capabilities?.canManageStaff ? "Admin Guard" : "Role Guard"}
         </span>
       </header>
 
@@ -260,9 +301,10 @@ export default function AdminPanelPage() {
           })}
         </nav>
 
-        {/* TAB 1: CSV IMPORT */}
+        {/* TAB 1: CSV IMPORT & CRUD SISWA */}
         {activeTab === "csv" ? (
           <StudentOnboardingPanel
+            capabilities={capabilities}
             onStudentsChanged={async () => {
               const stuRes = await fetch("/api/v1/students");
               if (stuRes.ok) {

@@ -18,6 +18,7 @@ import {
   students,
 } from "@/db/schema";
 import { requireAdminActor } from "@/modules/identity-access/application/require-admin-actor";
+import { requireRoleActor } from "@/modules/identity-access/application/require-role-actor";
 import {
   formatStudentUniqueId,
   generateOpaqueQrToken,
@@ -49,7 +50,12 @@ const extractTrailingSeq = (studentUniqueId: string): number => {
 };
 
 export const GET = async () => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor([
+    "ADMIN",
+    "WAKASEK_KESISWAAN",
+    "WAKASEK_KURIKULUM",
+    "WALI_KELAS",
+  ]);
   if (!guard.ok) return guard.response;
 
   const db = getDb();
@@ -81,17 +87,28 @@ export const GET = async () => {
 
   // Deduplicate if a student has multiple historical enrollments
   const seen = new Set<string>();
-  const uniqueRows = rows.filter((r) => {
+  let uniqueRows = rows.filter((r) => {
     if (seen.has(r.id)) return false;
     seen.add(r.id);
     return true;
   });
 
+  // Restrict WALI_KELAS-only users to their homeroom classrooms
+  const hasSchoolWideRead = guard.authContext.roles.some((r) =>
+    ["ADMIN", "WAKASEK_KESISWAAN", "WAKASEK_KURIKULUM"].includes(r),
+  );
+  if (!hasSchoolWideRead) {
+    const allowedClassrooms = new Set(guard.authContext.homeroomClassroomIds);
+    uniqueRows = uniqueRows.filter(
+      (r) => r.classroomId !== null && allowedClassrooms.has(r.classroomId),
+    );
+  }
+
   return NextResponse.json({ students: uniqueRows });
 };
 
 export const POST = async (request: Request) => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor(["ADMIN", "WAKASEK_KESISWAAN"]);
   if (!guard.ok) return guard.response;
 
   const body: unknown = await request.json().catch(() => null);

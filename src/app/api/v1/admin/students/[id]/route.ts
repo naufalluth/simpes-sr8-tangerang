@@ -17,6 +17,7 @@ import {
   students,
 } from "@/db/schema";
 import { requireAdminActor } from "@/modules/identity-access/application/require-admin-actor";
+import { requireRoleActor } from "@/modules/identity-access/application/require-role-actor";
 import { normalizeBirthDate } from "@/modules/identity-access/domain/parent-session-token";
 
 const updateStudentSchema = z.object({
@@ -43,7 +44,12 @@ export const PATCH = async (
   request: Request,
   context: { params: Promise<{ id: string }> },
 ) => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor([
+    "ADMIN",
+    "WAKASEK_KESISWAAN",
+    "WAKASEK_KURIKULUM",
+    "WALI_KELAS",
+  ]);
   if (!guard.ok) return guard.response;
 
   const { id } = await context.params;
@@ -58,13 +64,41 @@ export const PATCH = async (
 
   const db = getDb();
   const [existing] = await db
-    .select({ id: students.id })
+    .select({ id: students.id, status: students.status })
     .from(students)
     .where(eq(students.id, id))
     .limit(1);
 
   if (!existing) {
     return NextResponse.json({ error: "Siswa tidak ditemukan." }, { status: 404 });
+  }
+
+  const canEditFull = guard.authContext.roles.some((r) =>
+    ["ADMIN", "WAKASEK_KESISWAAN", "WAKASEK_KURIKULUM"].includes(r),
+  );
+
+  // Enforce homeroom scope for WALI_KELAS-only users
+  if (!canEditFull) {
+    const [currentEnrollment] = await db
+      .select({ classroomId: studentEnrollments.classroomId })
+      .from(studentEnrollments)
+      .where(
+        and(
+          eq(studentEnrollments.studentId, id),
+          eq(studentEnrollments.isCurrent, true),
+        ),
+      )
+      .limit(1);
+
+    if (
+      !currentEnrollment ||
+      !guard.authContext.homeroomClassroomIds.includes(currentEnrollment.classroomId)
+    ) {
+      return NextResponse.json(
+        { error: "Anda hanya dapat mengedit biodata siswa pada kelas binaan Anda." },
+        { status: 403 },
+      );
+    }
   }
 
   const cleanNisn = parsed.data.nisn?.trim() || null;
@@ -88,7 +122,7 @@ export const PATCH = async (
       fullName: parsed.data.fullName,
       shortName: buildShortName(parsed.data.fullName),
       gender: parsed.data.gender,
-      status: parsed.data.status,
+      status: canEditFull ? parsed.data.status : existing.status,
       nis: parsed.data.nis?.trim() || null,
       nisn: cleanNisn,
       birthPlace: parsed.data.birthPlace?.trim() || null,
@@ -103,7 +137,7 @@ export const PATCH = async (
     .where(eq(students.id, id))
     .returning();
 
-  if (parsed.data.classroomId) {
+  if (canEditFull && parsed.data.classroomId) {
     const [currentEnrollment] = await db
       .select({ id: studentEnrollments.id })
       .from(studentEnrollments)

@@ -10,7 +10,7 @@ import {
   studentQrCards,
   students,
 } from "@/db/schema";
-import { requireAdminActor } from "@/modules/identity-access/application/require-admin-actor";
+import { requireRoleActor } from "@/modules/identity-access/application/require-role-actor";
 import { normalizeBirthDate } from "@/modules/identity-access/domain/parent-session-token";
 import { inferGradeLevelFromClassName } from "@/modules/student-registry/domain/excel-workbook-parser";
 import {
@@ -46,7 +46,7 @@ const buildShortName = (fullName: string): string => {
 };
 
 export const POST = async (request: Request) => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor(["ADMIN", "WAKASEK_KESISWAAN"]);
   if (!guard.ok) return guard.response;
 
   const body: unknown = await request.json().catch(() => null);

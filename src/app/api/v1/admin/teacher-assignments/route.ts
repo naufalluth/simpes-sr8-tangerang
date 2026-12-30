@@ -10,7 +10,7 @@ import {
   teacherSubjectAssignments,
   users,
 } from "@/db/schema";
-import { requireAdminActor } from "@/modules/identity-access/application/require-admin-actor";
+import { requireRoleActor } from "@/modules/identity-access/application/require-role-actor";
 
 const assignSchema = z.object({
   userId: z.string().uuid(),
@@ -19,7 +19,7 @@ const assignSchema = z.object({
 });
 
 export const GET = async () => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor(["ADMIN", "WAKASEK_KURIKULUM"]);
   if (!guard.ok) return guard.response;
 
   const db = getDb();
@@ -65,7 +65,7 @@ export const GET = async () => {
 };
 
 export const POST = async (request: Request) => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor(["ADMIN", "WAKASEK_KURIKULUM"]);
   if (!guard.ok) return guard.response;
 
   const body: unknown = await request.json().catch(() => null);
@@ -116,7 +116,7 @@ export const POST = async (request: Request) => {
 };
 
 export const DELETE = async (request: Request) => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor(["ADMIN", "WAKASEK_KURIKULUM"]);
   if (!guard.ok) return guard.response;
 
   const id = new URL(request.url).searchParams.get("id")?.trim();

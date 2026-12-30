@@ -119,6 +119,11 @@ export default function HomePage() {
 
   const roles = summary?.user.roles ?? [];
   const isAdmin = roles.includes("ADMIN");
+  const canAccessPanel =
+    isAdmin ||
+    roles.includes("WAKASEK_KURIKULUM") ||
+    roles.includes("WAKASEK_KESISWAAN") ||
+    roles.includes("WALI_KELAS");
   const canViewAnalytics =
     isAdmin ||
     roles.includes("WAKASEK_KURIKULUM") ||
@@ -183,12 +188,12 @@ export default function HomePage() {
               <BarChart3 className="w-4 h-4" /> Analitik Wakasek
             </Link>
           ) : null}
-          {isAdmin ? (
+          {canAccessPanel ? (
             <Link
               href="/admin"
               className="flex items-center gap-2.5 px-3 py-2.5 rounded-xl text-[var(--text-muted)] hover:bg-[var(--bg-subtle)] cursor-pointer active:scale-[0.97] transition-transform"
             >
-              <ShieldCheck className="w-4 h-4" /> Panel Admin
+              <ShieldCheck className="w-4 h-4" /> {isAdmin ? "Panel Admin" : "Panel Manajemen"}
             </Link>
           ) : null}
         </nav>
@@ -476,12 +481,12 @@ export default function HomePage() {
                     <BarChart3 className="w-4 h-4" /> Analitik Wakasek
                   </Link>
                 ) : null}
-                {isAdmin ? (
+                {canAccessPanel ? (
                   <Link
                     href="/admin"
                     className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full border border-[var(--border-default)] bg-[var(--bg-surface)] text-xs font-semibold cursor-pointer active:scale-[0.97] transition-transform min-h-[40px]"
                   >
-                    <ShieldCheck className="w-4 h-4" /> Panel Admin
+                    <ShieldCheck className="w-4 h-4" /> {isAdmin ? "Panel Admin" : "Panel Manajemen"}
                   </Link>
                 ) : null}
               </div>

@@ -2,13 +2,13 @@ import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import { attendanceRecords, attendanceSessions, auditLogs } from "@/db/schema";
-import { requireAdminActor } from "@/modules/identity-access/application/require-admin-actor";
+import { requireRoleActor } from "@/modules/identity-access/application/require-role-actor";
 
 export const POST = async (
   _request: Request,
   context: { params: Promise<{ id: string }> },
 ) => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor(["ADMIN", "WAKASEK_KESISWAAN"]);
   if (!guard.ok) return guard.response;
 
   const { id: sessionId } = await context.params;

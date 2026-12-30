@@ -4,8 +4,10 @@ import {
   AlertTriangle,
   ArrowUpDown,
   ExternalLink,
+  FileDown,
   LayoutGrid,
   List,
+  Loader2,
   Printer,
   RefreshCw,
   Search,
@@ -19,6 +21,10 @@ import type {
   AcademicYearRange,
   RecapPeriod,
 } from "@/modules/attendance/domain/recap-period";
+import {
+  exportMonthlyAttendancePdf,
+  type MonthlySheetPayload,
+} from "@/modules/attendance/infrastructure/attendance-pdf-exporter";
 
 interface RecapDetail {
   date: string;
@@ -141,8 +147,37 @@ export const QuickRecapPanel = () => {
   const [sortKey, setSortKey] = useState<SortKey>("fullName");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
   const [loading, setLoading] = useState(true);
+  const [exportingPdf, setExportingPdf] = useState(false);
   const [data, setData] = useState<RecapResponse | null>(null);
   const [selectedStudent, setSelectedStudent] = useState<RecapStudentRow | null>(null);
+
+  const handleExportPdf = async () => {
+    setExportingPdf(true);
+    try {
+      const qs = new URLSearchParams();
+      qs.set("month", period === "MONTHLY" ? month : anchorDate.slice(0, 7));
+      qs.set("sessionType", sessionType);
+      if (classroomId) qs.set("classroomId", classroomId);
+      if (sessionType === "SUBJECT" && subjectId) qs.set("subjectId", subjectId);
+
+      const res = await fetch(`/api/v1/attendance/monthly-sheet?${qs.toString()}`);
+      if (!res.ok) {
+        toast.error("Gagal menyiapkan data PDF daftar hadir.");
+        return;
+      }
+      const payload = (await res.json()) as MonthlySheetPayload;
+      if (payload.sheets.length === 0) {
+        toast.warning("Tidak ada data siswa untuk diekspor ke PDF.");
+        return;
+      }
+      exportMonthlyAttendancePdf(payload);
+      toast.success(`PDF Format SR 8 berhasil diunduh (${payload.sheets.length} kelas).`);
+    } catch {
+      toast.error("Terjadi kesalahan saat membuat PDF.");
+    } finally {
+      setExportingPdf(false);
+    }
+  };
 
   const loadRecap = useCallback(async () => {
     setLoading(true);
@@ -269,6 +304,15 @@ export const QuickRecapPanel = () => {
               className="w-8 h-8 rounded-full border border-[var(--border-default)] bg-[var(--bg-canvas)] inline-flex items-center justify-center cursor-pointer active:scale-95"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            </button>
+            <button
+              type="button"
+              disabled={exportingPdf}
+              onClick={handleExportPdf}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-semibold cursor-pointer active:scale-95 disabled:opacity-60"
+            >
+              {exportingPdf ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />}
+              <span>{exportingPdf ? "Membuat PDF..." : "Unduh PDF (Format SR 8)"}</span>
             </button>
             <button
               type="button"

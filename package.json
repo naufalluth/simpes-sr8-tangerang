@@ -23,6 +23,8 @@
     "dexie": "^4.0.11",
     "drizzle-orm": "^0.41.0",
     "geolib": "^3.3.4",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
     "lucide-react": "^0.511.0",
     "motion": "^12.12.1",
     "next": "^16.5.3",

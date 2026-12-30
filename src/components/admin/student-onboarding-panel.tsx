@@ -16,6 +16,7 @@ import {
   parseStudentWorkbook,
   type ParsedStudentImportRow,
 } from "@/modules/student-registry/domain/excel-workbook-parser";
+import type { RoleCrudCapabilities } from "@/modules/identity-access/domain/crud-policy";
 import { StudentCrudTable } from "@/components/admin/student-crud-table";
 
 interface ClassroomOption {
@@ -25,10 +26,13 @@ interface ClassroomOption {
 }
 
 export const StudentOnboardingPanel = ({
+  capabilities,
   onStudentsChanged,
 }: {
+  capabilities?: RoleCrudCapabilities;
   onStudentsChanged?: () => void;
 }) => {
+  const canCreateOrImport = capabilities ? capabilities.canCreateStudent : true;
   const [classrooms, setClassrooms] = useState<ClassroomOption[]>([]);
   const [crudRefreshKey, setCrudRefreshKey] = useState(0);
 
@@ -219,7 +223,9 @@ export const StudentOnboardingPanel = ({
 
   return (
     <div className="space-y-4">
-      {/* A. Tambah Siswa Satuan (Form) */}
+      {canCreateOrImport ? (
+        <>
+          {/* A. Tambah Siswa Satuan (Form) */}
       <form
         onSubmit={handleCreateSingle}
         className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-5 space-y-4"
@@ -458,10 +464,13 @@ export const StudentOnboardingPanel = ({
           </div>
         ) : null}
       </section>
+        </>
+      ) : null}
 
       {/* C. Daftar & Manajemen Data Siswa (Read / Update / Delete / Bulk Delete) */}
       <StudentCrudTable
         refreshKey={crudRefreshKey}
+        capabilities={capabilities}
         onStudentsChanged={onStudentsChanged}
       />
     </div>

@@ -15,6 +15,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import type { RoleCrudCapabilities } from "@/modules/identity-access/domain/crud-policy";
 
 interface AdminStudentRow {
   id: string;
@@ -61,11 +62,15 @@ const STATUS_BADGE: Record<AdminStudentRow["status"], { label: string; className
 
 export const StudentCrudTable = ({
   refreshKey = 0,
+  capabilities,
   onStudentsChanged,
 }: {
   refreshKey?: number;
+  capabilities?: RoleCrudCapabilities;
   onStudentsChanged?: () => void;
 }) => {
+  const canDelete = capabilities ? capabilities.canDeleteStudent : true;
+  const canEditFull = capabilities ? capabilities.canEditStudentFull : true;
   const [rows, setRows] = useState<AdminStudentRow[]>([]);
   const [classrooms, setClassrooms] = useState<ClassroomOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -330,7 +335,7 @@ export const StudentCrudTable = ({
       </div>
 
       {/* Bulk Action Bar */}
-      {selectedIds.size > 0 ? (
+      {canDelete && selectedIds.size > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs">
           <span className="font-semibold text-rose-700 dark:text-rose-300">
             {selectedIds.size} siswa dipilih
@@ -351,12 +356,14 @@ export const StudentCrudTable = ({
           <thead className="sticky top-0 bg-[var(--bg-canvas)] border-b border-[var(--border-default)] text-[var(--text-muted)]">
             <tr>
               <th className="px-3 py-2.5 w-9">
-                <input
-                  type="checkbox"
-                  aria-label="Pilih semua siswa"
-                  checked={allFilteredSelected}
-                  onChange={toggleSelectAll}
-                />
+                {canDelete ? (
+                  <input
+                    type="checkbox"
+                    aria-label="Pilih semua siswa"
+                    checked={allFilteredSelected}
+                    onChange={toggleSelectAll}
+                  />
+                ) : null}
               </th>
               <th className="px-3 py-2.5 font-semibold">ID Unik</th>
               <th className="px-3 py-2.5 font-semibold">Nama Lengkap</th>
@@ -386,12 +393,14 @@ export const StudentCrudTable = ({
                 return (
                   <tr key={stu.id} className="hover:bg-[var(--bg-canvas)]/60">
                     <td className="px-3 py-2">
-                      <input
-                        type="checkbox"
-                        aria-label={`Pilih ${stu.fullName}`}
-                        checked={selectedIds.has(stu.id)}
-                        onChange={() => toggleSelectOne(stu.id)}
-                      />
+                      {canDelete ? (
+                        <input
+                          type="checkbox"
+                          aria-label={`Pilih ${stu.fullName}`}
+                          checked={selectedIds.has(stu.id)}
+                          onChange={() => toggleSelectOne(stu.id)}
+                        />
+                      ) : null}
                     </td>
                     <td className="px-3 py-2 font-mono-tabular text-[11px] text-[var(--text-muted)] whitespace-nowrap">
                       {stu.studentUniqueId}
@@ -422,14 +431,16 @@ export const StudentCrudTable = ({
                         >
                           <Pencil className="w-3.5 h-3.5" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => setDeleteTarget({ mode: "single", student: stu })}
-                          aria-label={`Hapus ${stu.fullName}`}
-                          className="w-7 h-7 rounded-full border border-[var(--border-default)] text-rose-600 dark:text-rose-400 inline-flex items-center justify-center hover:bg-rose-500/10 cursor-pointer active:scale-95"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
+                        {canDelete ? (
+                          <button
+                            type="button"
+                            onClick={() => setDeleteTarget({ mode: "single", student: stu })}
+                            aria-label={`Hapus ${stu.fullName}`}
+                            className="w-7 h-7 rounded-full border border-[var(--border-default)] text-rose-600 dark:text-rose-400 inline-flex items-center justify-center hover:bg-rose-500/10 cursor-pointer active:scale-95"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        ) : null}
                       </div>
                     </td>
                   </tr>
@@ -510,6 +521,7 @@ export const StudentCrudTable = ({
                 <div className="space-y-1">
                   <label className="font-semibold text-[var(--text-muted)]">Status *</label>
                   <select
+                    disabled={!canEditFull}
                     value={editForm.status}
                     onChange={(e) =>
                       setEditForm({
@@ -517,7 +529,7 @@ export const StudentCrudTable = ({
                         status: e.target.value as AdminStudentRow["status"],
                       })
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] disabled:opacity-60"
                   >
                     <option value="ACTIVE">Aktif</option>
                     <option value="GRADUATED">Lulus</option>
@@ -528,9 +540,10 @@ export const StudentCrudTable = ({
                 <div className="space-y-1 sm:col-span-2">
                   <label className="font-semibold text-[var(--text-muted)]">Kelas / Rombel</label>
                   <select
+                    disabled={!canEditFull}
                     value={editForm.classroomId}
                     onChange={(e) => setEditForm({ ...editForm, classroomId: e.target.value })}
-                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)] disabled:opacity-60"
                   >
                     <option value="">-- Pilih Kelas --</option>
                     {classrooms.map((c) => (

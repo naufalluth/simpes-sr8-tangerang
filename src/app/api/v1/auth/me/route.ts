@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getRoleCrudCapabilities } from "@/modules/identity-access/domain/crud-policy";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
 import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
 
@@ -21,6 +22,7 @@ export const GET = async () => {
         email: user.email,
       },
       authorization: authContext,
+      capabilities: getRoleCrudCapabilities(authContext.roles),
     });
   } catch (err) {
     return NextResponse.json(

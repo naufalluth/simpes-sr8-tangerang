@@ -4,6 +4,7 @@ import { z } from "zod";
 import { getDb } from "@/db/client";
 import { auditLogs, roles, userRoles, users } from "@/db/schema";
 import { requireAdminActor } from "@/modules/identity-access/application/require-admin-actor";
+import { requireRoleActor } from "@/modules/identity-access/application/require-role-actor";
 import { hashPassword } from "@/modules/identity-access/domain/password-hash";
 
 const ALLOWED_ROLE_CODES = [
@@ -38,7 +39,7 @@ const patchUserSchema = z
   });
 
 export const GET = async () => {
-  const guard = await requireAdminActor();
+  const guard = await requireRoleActor(["ADMIN", "WAKASEK_KURIKULUM"]);
   if (!guard.ok) return guard.response;
 
   const db = getDb();
