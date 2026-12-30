@@ -10,6 +10,8 @@ import {
   Radio,
   RefreshCw,
   UserCheck,
+  Wifi,
+  WifiOff,
 } from "lucide-react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -135,6 +137,8 @@ function ScanAttendanceContent() {
   const [filter, setFilter] = useState<"missing" | "done">("missing");
   const [flashState, setFlashState] = useState<"idle" | "ok" | "warn">("idle");
   const [gpsStatus, setGpsStatus] = useState<string>("Mengambil GPS...");
+  const [isOnline, setIsOnline] = useState<boolean>(true);
+  const [pendingDraftsCount, setPendingDraftsCount] = useState<number>(0);
   const [syncing, setSyncing] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [statusPickerStudent, setStatusPickerStudent] = useState<OfflineRosterStudent | null>(null);
@@ -201,6 +205,11 @@ function ScanAttendanceContent() {
       .equals(draft.clientSessionId)
       .toArray();
     setScans(existingScans);
+
+    const unsyncedCount = await offlineDb.sessionDrafts
+      .filter((d) => !d.synced)
+      .count();
+    setPendingDraftsCount(unsyncedCount);
 
     // 3. Load cached roster immediately, then refresh from /api/v1/roster when online
     const cachedRoster = await offlineDb.roster.toArray();
@@ -362,6 +371,8 @@ function ScanAttendanceContent() {
       }
 
       await offlineDb.sessionDrafts.update(sessionId, { synced: true });
+      const remaining = await offlineDb.sessionDrafts.filter((d) => !d.synced).count();
+      setPendingDraftsCount(remaining);
       setSyncReport(data as SyncReport);
       setDrawerOpen(true);
       toast.success(`Batch sync selesai: ${data.syncedCount} siswa tersimpan.`);
@@ -371,6 +382,38 @@ function ScanAttendanceContent() {
       setSyncing(false);
     }
   };
+
+  useEffect(() => {
+    setIsOnline(typeof navigator !== "undefined" ? navigator.onLine : true);
+    const handleOnline = () => {
+      setIsOnline(true);
+      if (scans.length > 0) {
+        toast.info(
+          `Koneksi internet kembali aktif. Anda memiliki ${scans.length} scan lokal yang siap disinkronkan.`,
+          {
+            action: {
+              label: "Sinkronkan",
+              onClick: () => {
+                void handleBatchSync();
+              },
+            },
+          },
+        );
+      }
+    };
+    const handleOffline = () => {
+      setIsOnline(false);
+      toast.warning("Mode offline aktif. Hasil scan tetap aman tersimpan di perangkat ini.");
+    };
+
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("offline", handleOffline);
+    return () => {
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("offline", handleOffline);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [scans.length]);
 
   const progressPct =
     effectiveRoster.length > 0
@@ -396,10 +439,36 @@ function ScanAttendanceContent() {
             </p>
           </div>
         </div>
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--status-present-bg)] text-[var(--status-present)] text-[11px] font-semibold">
-          <MapPin className="w-3 h-3" /> {gpsStatus}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <span
+            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold ${
+              isOnline
+                ? "bg-[var(--status-present-bg)] text-[var(--status-present)]"
+                : "bg-[var(--status-late-bg)] text-[var(--status-late)]"
+            }`}
+          >
+            {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
+            {isOnline ? "Online" : "Offline (Lokal)"}
+          </span>
+          <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[var(--status-present-bg)] text-[var(--status-present)] text-[11px] font-semibold">
+            <MapPin className="w-3 h-3" /> {gpsStatus}
+          </span>
+        </div>
       </header>
+
+      {/* Offline Mode Info Strip */}
+      {!isOnline ? (
+        <div className="max-w-5xl w-full mx-auto px-4 pt-3">
+          <div className="rounded-xl border border-[var(--status-late)]/30 bg-[var(--status-late-bg)] px-3.5 py-2 flex items-center gap-2 text-xs text-[var(--status-late)]">
+            <WifiOff className="w-4 h-4 shrink-0" />
+            <span>
+              Mode offline aktif — seluruh scan tersimpan aman di IndexedDB perangkat Anda
+              {pendingDraftsCount > 0 ? ` (${pendingDraftsCount} draf menunggu sinkronisasi)` : ""}
+              . Tekan <strong>Sinkronkan</strong> setelah kembali terhubung Wi-Fi.
+            </span>
+          </div>
+        </div>
+      ) : null}
 
       {/* Active Teaching Schedule Beacon Banner */}
       {hasScheduleContext ? (

@@ -20,6 +20,15 @@ export const metadata: Metadata = {
   title: "SIMPES SR 8 Kabupaten Tangerang",
   description:
     "Platform Inti Manajemen Peserta Didik, Absensi QR Offline-First & Integrasi API Sekolah Rakyat 8 Kabupaten Tangerang",
+  appleWebApp: {
+    capable: true,
+    title: "SIMPES SR 8",
+    statusBarStyle: "default",
+  },
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export const viewport: Viewport = {
