@@ -1,12 +1,19 @@
-import { eq, sql } from "drizzle-orm";
+import { asc, eq, inArray } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getDb } from "@/db/client";
 import {
   academicYears,
+  achievements,
+  attendanceRecords,
   auditLogs,
   classrooms,
+  developmentNotes,
+  notificationLogs,
+  parentStudentLinks,
+  reportCards,
   studentEnrollments,
+  studentHealthRecords,
   studentQrCards,
   students,
 } from "@/db/schema";
@@ -26,10 +33,61 @@ const createStudentSchema = z.object({
   emergencyContact: z.string().trim().max(150).optional().or(z.literal("")),
 });
 
+const bulkDeleteSchema = z.object({
+  studentIds: z.array(z.string().uuid()).min(1).max(250),
+});
+
 const buildShortName = (fullName: string): string => {
   const parts = fullName.trim().split(/\s+/);
   if (parts.length <= 1) return parts[0] ?? fullName;
   return `${parts[0]} ${parts[parts.length - 1][0]?.toUpperCase() ?? ""}.`;
+};
+
+const extractTrailingSeq = (studentUniqueId: string): number => {
+  const match = /-(\d+)$/.exec(studentUniqueId);
+  return match ? Number(match[1]) : 0;
+};
+
+export const GET = async () => {
+  const guard = await requireAdminActor();
+  if (!guard.ok) return guard.response;
+
+  const db = getDb();
+  const rows = await db
+    .select({
+      id: students.id,
+      studentUniqueId: students.studentUniqueId,
+      nis: students.nis,
+      nisn: students.nisn,
+      fullName: students.fullName,
+      shortName: students.shortName,
+      gender: students.gender,
+      birthPlace: students.birthPlace,
+      birthDate: students.birthDate,
+      emergencyContact: students.emergencyContact,
+      guardianName: students.guardianName,
+      guardianPhone: students.guardianPhone,
+      status: students.status,
+      classroomId: classrooms.id,
+      className: classrooms.name,
+    })
+    .from(students)
+    .leftJoin(
+      studentEnrollments,
+      eq(studentEnrollments.studentId, students.id),
+    )
+    .leftJoin(classrooms, eq(classrooms.id, studentEnrollments.classroomId))
+    .orderBy(asc(classrooms.name), asc(students.fullName));
+
+  // Deduplicate if a student has multiple historical enrollments
+  const seen = new Set<string>();
+  const uniqueRows = rows.filter((r) => {
+    if (seen.has(r.id)) return false;
+    seen.add(r.id);
+    return true;
+  });
+
+  return NextResponse.json({ students: uniqueRows });
 };
 
 export const POST = async (request: Request) => {
@@ -66,9 +124,14 @@ export const POST = async (request: Request) => {
     return NextResponse.json({ error: "Kelas tidak ditemukan." }, { status: 404 });
   }
 
-  const countRes = await db.select({ total: sql<number>`count(*)` }).from(students);
-  const nextSeq = Number(countRes[0]?.total ?? 0) + 1;
-  const studentUniqueId = formatStudentUniqueId(new Date().getFullYear(), nextSeq);
+  const existingIds = await db
+    .select({ studentUniqueId: students.studentUniqueId })
+    .from(students);
+  const maxSeq = existingIds.reduce(
+    (max, r) => Math.max(max, extractTrailingSeq(r.studentUniqueId)),
+    0,
+  );
+  const studentUniqueId = formatStudentUniqueId(new Date().getFullYear(), maxSeq + 1);
 
   const [inserted] = await db
     .insert(students)
@@ -123,9 +186,56 @@ export const POST = async (request: Request) => {
       mode: "live",
       student: {
         ...inserted,
+        classroomId: classroom.id,
         className: classroom.name,
       },
     },
     { status: 201 },
   );
+};
+
+export const DELETE = async (request: Request) => {
+  const guard = await requireAdminActor();
+  if (!guard.ok) return guard.response;
+
+  const body: unknown = await request.json().catch(() => null);
+  const parsed = bulkDeleteSchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: "Pilih minimal 1 siswa untuk dihapus." },
+      { status: 400 },
+    );
+  }
+
+  const ids = parsed.data.studentIds;
+  const db = getDb();
+
+  // Delete dependent records in safe FK order
+  await db.delete(notificationLogs).where(inArray(notificationLogs.studentId, ids));
+  await db.delete(studentHealthRecords).where(inArray(studentHealthRecords.studentId, ids));
+  await db.delete(developmentNotes).where(inArray(developmentNotes.studentId, ids));
+  await db.delete(achievements).where(inArray(achievements.studentId, ids));
+  await db.delete(reportCards).where(inArray(reportCards.studentId, ids));
+  await db.delete(attendanceRecords).where(inArray(attendanceRecords.studentId, ids));
+  await db.delete(parentStudentLinks).where(inArray(parentStudentLinks.studentId, ids));
+  await db.delete(studentQrCards).where(inArray(studentQrCards.studentId, ids));
+  await db.delete(studentEnrollments).where(inArray(studentEnrollments.studentId, ids));
+
+  const deletedRows = await db
+    .delete(students)
+    .where(inArray(students.id, ids))
+    .returning({ id: students.id });
+
+  await db.insert(auditLogs).values({
+    actorType: "USER",
+    actorId: guard.userId,
+    action: "STUDENTS_BULK_DELETED",
+    entityType: "students",
+    metadata: { deletedCount: deletedRows.length },
+  });
+
+  return NextResponse.json({
+    ok: true,
+    deletedCount: deletedRows.length,
+  });
 };

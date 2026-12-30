@@ -16,6 +16,7 @@ import {
   parseStudentWorkbook,
   type ParsedStudentImportRow,
 } from "@/modules/student-registry/domain/excel-workbook-parser";
+import { StudentCrudTable } from "@/components/admin/student-crud-table";
 
 interface ClassroomOption {
   id: string;
@@ -29,6 +30,7 @@ export const StudentOnboardingPanel = ({
   onStudentsChanged?: () => void;
 }) => {
   const [classrooms, setClassrooms] = useState<ClassroomOption[]>([]);
+  const [crudRefreshKey, setCrudRefreshKey] = useState(0);
 
   // Single student form state
   const [fullName, setFullName] = useState("");
@@ -100,6 +102,7 @@ export const StudentOnboardingPanel = ({
       setBirthPlace("");
       setBirthDate("");
       setEmergencyContact("");
+      setCrudRefreshKey((k) => k + 1);
       onStudentsChanged?.();
     } finally {
       setCreatingSingle(false);
@@ -206,6 +209,7 @@ export const StudentOnboardingPanel = ({
         setFileName("");
         setDetectedFormat(null);
         setDetectedSheetCount(0);
+        setCrudRefreshKey((k) => k + 1);
         onStudentsChanged?.();
       }
     } finally {
@@ -454,6 +458,12 @@ export const StudentOnboardingPanel = ({
           </div>
         ) : null}
       </section>
+
+      {/* C. Daftar & Manajemen Data Siswa (Read / Update / Delete / Bulk Delete) */}
+      <StudentCrudTable
+        refreshKey={crudRefreshKey}
+        onStudentsChanged={onStudentsChanged}
+      />
     </div>
   );
 };
