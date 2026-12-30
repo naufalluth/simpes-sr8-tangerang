@@ -12,6 +12,7 @@ import {
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { QuickRecapPanel } from "@/components/attendance/quick-recap-panel";
 
 interface AttendanceSessionItem {
   id: string;
@@ -30,6 +31,7 @@ interface AttendanceSessionItem {
 type SessionFilter = "ALL" | "PENDING" | "OUT_OF_RANGE" | "VOIDED";
 
 export default function AttendanceRecapPage() {
+  const [pageTab, setPageTab] = useState<"recap" | "sessions">("recap");
   const [sessions, setSessions] = useState<AttendanceSessionItem[]>([]);
   const [filter, setFilter] = useState<SessionFilter>("ALL");
   const [loading, setLoading] = useState(true);
@@ -140,7 +142,37 @@ export default function AttendanceRecapPage() {
       </header>
 
       <main className="max-w-5xl mx-auto p-4 lg:p-6 space-y-4">
-        {/* Proportional Horizontal Stacked Bar (Conceptzilla / Skymetrics Style) */}
+        {/* Top-level 2-Tab Switcher */}
+        <div className="print:hidden flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setPageTab("recap")}
+            className={`px-4 py-2 rounded-full text-xs font-semibold border cursor-pointer active:scale-95 transition-transform ${
+              pageTab === "recap"
+                ? "bg-[var(--text-primary)] text-[var(--bg-surface)] border-transparent"
+                : "bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-default)]"
+            }`}
+          >
+            Rekap Cepat Siswa (Harian–Tahunan)
+          </button>
+          <button
+            type="button"
+            onClick={() => setPageTab("sessions")}
+            className={`px-4 py-2 rounded-full text-xs font-semibold border cursor-pointer active:scale-95 transition-transform ${
+              pageTab === "sessions"
+                ? "bg-[var(--text-primary)] text-[var(--bg-surface)] border-transparent"
+                : "bg-[var(--bg-surface)] text-[var(--text-muted)] border-[var(--border-default)]"
+            }`}
+          >
+            Manajemen Sesi &amp; Geofence ({sessions.length})
+          </button>
+        </div>
+
+        {pageTab === "recap" ? (
+          <QuickRecapPanel />
+        ) : (
+          <>
+            {/* Proportional Horizontal Stacked Bar (Conceptzilla / Skymetrics Style) */}
         <section className="rounded-2xl border border-[var(--border-default)] bg-[var(--bg-surface)] p-4">
           <div className="flex items-center justify-between text-xs mb-2">
             <strong className="text-sm">Proporsi Kehadiran Sesi Aktif</strong>
@@ -276,6 +308,8 @@ export default function AttendanceRecapPage() {
             ))
           )}
         </section>
+          </>
+        )}
       </main>
     </div>
   );

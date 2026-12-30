@@ -1,6 +1,19 @@
 "use client";
 
-import { CalendarPlus, KeyRound, UserCheck, UserPlus, UserX } from "lucide-react";
+import {
+  AlertTriangle,
+  Archive,
+  CalendarPlus,
+  KeyRound,
+  Loader2,
+  Pencil,
+  Trash2,
+  UserCheck,
+  UserPlus,
+  UserX,
+  X,
+} from "lucide-react";
+import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
@@ -70,6 +83,126 @@ export const StaffAndAcademicPanel = ({
   // Inline Edit Roles state
   const [editingRolesUserId, setEditingRolesUserId] = useState<string | null>(null);
   const [editingRolesDraft, setEditingRolesDraft] = useState<StaffRoleCode[]>([]);
+
+  // Full Edit Staff Modal state
+  const [editingStaff, setEditingStaff] = useState<StaffRow | null>(null);
+  const [editStaffForm, setEditStaffForm] = useState({
+    fullName: "",
+    email: "",
+    nipOrCode: "",
+    phone: "",
+    isActive: true,
+    roleCodes: [] as StaffRoleCode[],
+  });
+  const [savingStaffEdit, setSavingStaffEdit] = useState(false);
+
+  // Delete / Archive Staff Modal state
+  const [deleteStaffTarget, setDeleteStaffTarget] = useState<StaffRow | null>(null);
+  const [deleteConflictMsg, setDeleteConflictMsg] = useState<string | null>(null);
+  const [deletingStaff, setDeletingStaff] = useState(false);
+
+  const openEditStaff = (row: StaffRow) => {
+    setEditingStaff(row);
+    setEditStaffForm({
+      fullName: row.fullName,
+      email: row.email,
+      nipOrCode: row.nipOrCode ?? "",
+      phone: row.phone ?? "",
+      isActive: row.isActive,
+      roleCodes:
+        ((row.roles ?? []) as StaffRoleCode[]).length > 0
+          ? ((row.roles ?? []) as StaffRoleCode[])
+          : ["GURU_MAPEL"],
+    });
+  };
+
+  const toggleModalRole = (code: StaffRoleCode) => {
+    setEditStaffForm((prev) => ({
+      ...prev,
+      roleCodes: prev.roleCodes.includes(code)
+        ? prev.roleCodes.length > 1
+          ? prev.roleCodes.filter((r) => r !== code)
+          : prev.roleCodes
+        : [...prev.roleCodes, code],
+    }));
+  };
+
+  const handleSaveStaffEdit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!editingStaff) return;
+    setSavingStaffEdit(true);
+    try {
+      const res = await fetch(`/api/v1/admin/users/${editingStaff.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: editStaffForm.fullName,
+          email: editStaffForm.email,
+          nipOrCode: editStaffForm.nipOrCode || null,
+          phone: editStaffForm.phone || null,
+          isActive: editStaffForm.isActive,
+          roleCodes: editStaffForm.roleCodes,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        user?: StaffRow;
+        error?: string;
+      };
+      if (!res.ok || !data.user) {
+        toast.error(data.error ?? "Gagal memperbarui akun staf.");
+        return;
+      }
+      setStaff((prev) =>
+        prev.map((u) => (u.id === editingStaff.id ? (data.user as StaffRow) : u)),
+      );
+      setEditingStaff(null);
+      toast.success(`Akun ${data.user.fullName} berhasil diperbarui.`);
+    } finally {
+      setSavingStaffEdit(false);
+    }
+  };
+
+  const handleDeleteStaff = async (archiveMode = false) => {
+    if (!deleteStaffTarget) return;
+    setDeletingStaff(true);
+    try {
+      const url = archiveMode
+        ? `/api/v1/admin/users/${deleteStaffTarget.id}?mode=archive`
+        : `/api/v1/admin/users/${deleteStaffTarget.id}`;
+      const res = await fetch(url, { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as {
+        mode?: "deleted" | "archived";
+        error?: string;
+        message?: string;
+      };
+      if (res.status === 409 && data.error === "HAS_HISTORICAL_RECORDS") {
+        setDeleteConflictMsg(
+          data.message ??
+            "Staf ini memiliki rekam jejak historis. Gunakan Arsipkan agar data sekolah tetap aman.",
+        );
+        return;
+      }
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal menghapus akun staf.");
+        return;
+      }
+      if (data.mode === "archived") {
+        setStaff((prev) =>
+          prev.map((u) =>
+            u.id === deleteStaffTarget.id ? { ...u, isActive: false } : u,
+          ),
+        );
+        toast.success(`Akun ${deleteStaffTarget.fullName} diarsipkan & penugasan dilepas.`);
+      } else {
+        setStaff((prev) => prev.filter((u) => u.id !== deleteStaffTarget.id));
+        toast.success(`Akun ${deleteStaffTarget.fullName} dihapus permanen.`);
+      }
+      setDeleteStaffTarget(null);
+      setDeleteConflictMsg(null);
+    } finally {
+      setDeletingStaff(false);
+    }
+  };
 
   const toggleNewRole = (code: StaffRoleCode) => {
     setSelectedNewRoles((prev) =>
@@ -377,7 +510,16 @@ export const StaffAndAcademicPanel = ({
                       )}
                     </div>
                   </div>
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => openEditStaff(row)}
+                      aria-label={`Edit ${row.fullName}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-95"
+                    >
+                      <Pencil className="w-3 h-3" />
+                      <span>Edit</span>
+                    </button>
                     <button
                       type="button"
                       onClick={() => {
@@ -394,7 +536,7 @@ export const StaffAndAcademicPanel = ({
                       }}
                       className="px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-95"
                     >
-                      {isEditing ? "Batal" : "Edit Role"}
+                      {isEditing ? "Batal" : "Role"}
                     </button>
                     <button
                       type="button"
@@ -402,7 +544,7 @@ export const StaffAndAcademicPanel = ({
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-95"
                     >
                       <KeyRound className="w-3 h-3" />
-                      <span className="hidden sm:inline">Reset Sandi</span>
+                      <span className="hidden sm:inline">Reset</span>
                     </button>
                     <button
                       type="button"
@@ -415,6 +557,17 @@ export const StaffAndAcademicPanel = ({
                     >
                       {row.isActive ? <UserCheck className="w-3.5 h-3.5" /> : <UserX className="w-3.5 h-3.5" />}
                       {row.isActive ? "Aktif" : "Nonaktif"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteConflictMsg(null);
+                        setDeleteStaffTarget(row);
+                      }}
+                      aria-label={`Hapus ${row.fullName}`}
+                      className="w-8 h-8 rounded-full border border-[var(--border-default)] text-rose-600 dark:text-rose-400 inline-flex items-center justify-center hover:bg-rose-500/10 cursor-pointer active:scale-95"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -594,6 +747,209 @@ export const StaffAndAcademicPanel = ({
           Tautkan Orang Tua
         </button>
       </form>
+
+      {/* Animated Edit Staff Modal */}
+      <AnimatePresence>
+        {editingStaff ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setEditingStaff(null)}
+              className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+            />
+            <motion.form
+              onSubmit={handleSaveStaffEdit}
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.8 }}
+              className="relative z-10 w-full max-w-md max-h-[90vh] overflow-y-auto rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl p-5 space-y-4"
+            >
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-default)]">
+                <h3 className="font-bold text-sm">Edit Akun Guru &amp; Staf</h3>
+                <button
+                  type="button"
+                  onClick={() => setEditingStaff(null)}
+                  className="w-8 h-8 rounded-full border border-[var(--border-default)] inline-flex items-center justify-center cursor-pointer active:scale-95"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div className="space-y-1">
+                  <label className="font-semibold text-[var(--text-muted)]">Nama Lengkap &amp; Gelar *</label>
+                  <input
+                    required
+                    minLength={3}
+                    value={editStaffForm.fullName}
+                    onChange={(e) => setEditStaffForm({ ...editStaffForm, fullName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="font-semibold text-[var(--text-muted)]">Email *</label>
+                  <input
+                    type="email"
+                    required
+                    value={editStaffForm.email}
+                    onChange={(e) => setEditStaffForm({ ...editStaffForm, email: e.target.value })}
+                    className="w-full px-3 py-2 font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="space-y-1">
+                    <label className="font-semibold text-[var(--text-muted)]">NIP / Kode</label>
+                    <input
+                      value={editStaffForm.nipOrCode}
+                      onChange={(e) => setEditStaffForm({ ...editStaffForm, nipOrCode: e.target.value })}
+                      className="w-full px-3 py-2 font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-semibold text-[var(--text-muted)]">No. HP</label>
+                    <input
+                      value={editStaffForm.phone}
+                      onChange={(e) => setEditStaffForm({ ...editStaffForm, phone: e.target.value })}
+                      className="w-full px-3 py-2 font-mono-tabular rounded-xl border border-[var(--border-default)] bg-[var(--bg-canvas)]"
+                    />
+                  </div>
+                </div>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={editStaffForm.isActive}
+                    onChange={(e) => setEditStaffForm({ ...editStaffForm, isActive: e.target.checked })}
+                  />
+                  <span className="font-semibold">Akun Aktif (diizinkan login)</span>
+                </label>
+                <div className="space-y-1.5">
+                  <div className="font-semibold text-[var(--text-muted)]">Peran (Multi-Role):</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {ROLE_OPTIONS.map((role) => {
+                      const selected = editStaffForm.roleCodes.includes(role.code);
+                      return (
+                        <button
+                          key={role.code}
+                          type="button"
+                          onClick={() => toggleModalRole(role.code)}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border cursor-pointer ${
+                            selected
+                              ? "bg-[var(--accent)] text-[var(--accent-fg)] border-transparent"
+                              : "bg-[var(--bg-canvas)] text-[var(--text-muted)] border-[var(--border-default)]"
+                          }`}
+                        >
+                          {role.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditingStaff(null)}
+                  className="flex-1 py-2.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-[0.97]"
+                >
+                  Batal
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingStaffEdit}
+                  className="flex-1 py-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-fg)] text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] disabled:opacity-60"
+                >
+                  {savingStaffEdit ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : null}
+                  <span>{savingStaffEdit ? "Menyimpan..." : "Simpan Perubahan"}</span>
+                </button>
+              </div>
+            </motion.form>
+          </div>
+        ) : null}
+      </AnimatePresence>
+
+      {/* Animated Smart Delete / Archive Staff Modal */}
+      <AnimatePresence>
+        {deleteStaffTarget ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4" role="dialog" aria-modal="true">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.16 }}
+              onClick={() => setDeleteStaffTarget(null)}
+              className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+            />
+            <motion.div
+              initial={{ opacity: 0, scale: 0.94, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 8 }}
+              transition={{ type: "spring", stiffness: 420, damping: 32, mass: 0.8 }}
+              className="relative z-10 w-full max-w-sm rounded-3xl border border-[var(--border-default)] bg-[var(--bg-surface)] shadow-2xl p-5 space-y-4"
+            >
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-2xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                  {deleteConflictMsg ? <Archive className="w-5 h-5" /> : <AlertTriangle className="w-5 h-5" />}
+                </div>
+                <div className="space-y-1">
+                  <h3 className="font-bold text-sm">
+                    {deleteConflictMsg ? "Gunakan Opsi Arsipkan" : "Konfirmasi Hapus Staf"}
+                  </h3>
+                  <p className="text-xs text-[var(--text-muted)] leading-relaxed">
+                    {deleteConflictMsg ? (
+                      deleteConflictMsg
+                    ) : (
+                      <>
+                        Anda akan menghapus akun <strong>{deleteStaffTarget.fullName}</strong> (
+                        {deleteStaffTarget.email}). Jika akun sudah memiliki riwayat absensi/catatan,
+                        sistem akan menyarankan mode <strong>Arsipkan</strong> agar data sekolah tetap utuh.
+                      </>
+                    )}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDeleteStaffTarget(null);
+                    setDeleteConflictMsg(null);
+                  }}
+                  className="flex-1 py-2.5 rounded-full border border-[var(--border-default)] text-xs font-semibold cursor-pointer active:scale-[0.97]"
+                >
+                  Batal
+                </button>
+                {deleteConflictMsg ? (
+                  <button
+                    type="button"
+                    disabled={deletingStaff}
+                    onClick={() => handleDeleteStaff(true)}
+                    className="flex-1 py-2.5 rounded-full bg-amber-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] disabled:opacity-60"
+                  >
+                    {deletingStaff ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Archive className="w-3.5 h-3.5" />}
+                    <span>Arsipkan Akun</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={deletingStaff}
+                    onClick={() => handleDeleteStaff(false)}
+                    className="flex-1 py-2.5 rounded-full bg-rose-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer active:scale-[0.97] disabled:opacity-60"
+                  >
+                    {deletingStaff ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    <span>Hapus Akun</span>
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        ) : null}
+      </AnimatePresence>
     </div>
   );
 };
