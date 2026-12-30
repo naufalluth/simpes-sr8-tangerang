@@ -720,9 +720,37 @@ function ScanAttendanceContent() {
                     </div>
                     <div className="min-w-0">
                       <div className="font-semibold text-sm truncate">{student.shortName}</div>
-                      <div className="text-xs text-[var(--text-muted)] font-mono-tabular">
-                        {student.className}
-                        {student.careGroupId ? ` • ${student.careGroupId}` : ""}
+                      <div className="text-xs text-[var(--text-muted)] font-mono-tabular flex flex-wrap items-center gap-1.5">
+                        <span>
+                          {student.className}
+                          {student.careGroupId ? ` • ${student.careGroupId}` : ""}
+                        </span>
+                        {sessionType === "SUBJECT" &&
+                        student.todayDailyStatus &&
+                        ["SICK", "EXCUSED", "ABSENT", "DISPENSATION"].includes(
+                          student.todayDailyStatus,
+                        ) ? (
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[10px] font-sans font-semibold ${
+                              student.todayDailyStatus === "SICK"
+                                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                                : student.todayDailyStatus === "EXCUSED"
+                                  ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                                  : student.todayDailyStatus === "DISPENSATION"
+                                    ? "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300"
+                                    : "bg-[var(--status-absent-bg)] text-[var(--status-absent)]"
+                            }`}
+                          >
+                            Pagi:{" "}
+                            {student.todayDailyStatus === "SICK"
+                              ? "Sakit"
+                              : student.todayDailyStatus === "EXCUSED"
+                                ? "Izin"
+                                : student.todayDailyStatus === "DISPENSATION"
+                                  ? "Dispensasi"
+                                  : "Alpha"}
+                          </span>
+                        ) : null}
                       </div>
                     </div>
                   </div>

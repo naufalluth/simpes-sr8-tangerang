@@ -10,6 +10,14 @@ export interface OfflineRosterStudent {
   classroomId?: string;
   className: string;
   careGroupId: string | null;
+  todayDailyStatus?:
+    | "PRESENT"
+    | "LATE"
+    | "SICK"
+    | "EXCUSED"
+    | "DISPENSATION"
+    | "ABSENT"
+    | null;
 }
 
 export interface OfflineAttendanceScan {

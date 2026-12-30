@@ -1,3 +1,5 @@
+import { getJpCount } from "./schedule-conflict";
+
 export interface RealizationScheduleInput {
   scheduleId: string;
   teacherId: string;
@@ -6,6 +8,7 @@ export interface RealizationScheduleInput {
   subjectId: string;
   dayOfWeek: number; // 1 = Senin .. 6 = Sabtu
   slotNumber: number;
+  slotEnd?: number | null;
 }
 
 export interface RealizationSessionInput {
@@ -22,8 +25,10 @@ export interface TeacherRealizationRow {
   teacherId: string;
   teacherName: string;
   weeklySlotsCount: number;
+  weeklyJpCount: number;
   scheduledSessionsCount: number;
   confirmedScheduledCount: number;
+  confirmedJpCount: number;
   unscheduledBeaconCount: number;
   totalConfirmedCount: number;
   realizationPct: number;
@@ -74,7 +79,7 @@ export const computeTeachingRealization = (params: {
   const { year, month1To12, upToIsoDate, schedules, subjectSessions } = params;
 
   const teacherMap = new Map<string, TeacherRealizationRow>();
-  const scheduledKeys = new Set<string>();
+  const scheduledJpByKey = new Map<string, number>();
 
   const ensureTeacher = (teacherId: string, teacherName: string): TeacherRealizationRow => {
     let row = teacherMap.get(teacherId);
@@ -83,8 +88,10 @@ export const computeTeachingRealization = (params: {
         teacherId,
         teacherName,
         weeklySlotsCount: 0,
+        weeklyJpCount: 0,
         scheduledSessionsCount: 0,
         confirmedScheduledCount: 0,
+        confirmedJpCount: 0,
         unscheduledBeaconCount: 0,
         totalConfirmedCount: 0,
         realizationPct: 0,
@@ -95,16 +102,19 @@ export const computeTeachingRealization = (params: {
   };
 
   for (const sch of schedules) {
+    const jpWeight = getJpCount(sch.slotNumber, sch.slotEnd);
     const row = ensureTeacher(sch.teacherId, sch.teacherName);
     row.weeklySlotsCount += 1;
+    row.weeklyJpCount += jpWeight;
     row.scheduledSessionsCount += countWeekdayOccurrencesInMonth(
       year,
       month1To12,
       sch.dayOfWeek,
       upToIsoDate,
     );
-    scheduledKeys.add(
+    scheduledJpByKey.set(
       `${sch.teacherId}:${sch.dayOfWeek}:${sch.classroomId}:${sch.subjectId}:${sch.slotNumber}`,
+      jpWeight,
     );
   }
 
@@ -121,10 +131,12 @@ export const computeTeachingRealization = (params: {
       ? `${ses.conductorId}:${weekday}:${ses.classroomId}:${ses.subjectId}:${ses.sessionSlot}`
       : "";
 
-    if (matchKey && scheduledKeys.has(matchKey)) {
+    if (matchKey && scheduledJpByKey.has(matchKey)) {
       row.confirmedScheduledCount += 1;
+      row.confirmedJpCount += scheduledJpByKey.get(matchKey) ?? 1;
     } else {
       row.unscheduledBeaconCount += 1;
+      row.confirmedJpCount += 1;
     }
   }
 

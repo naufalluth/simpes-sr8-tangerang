@@ -3,7 +3,10 @@
 import { ArrowRightLeft, BookOpen, CalendarClock, Plus, School, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { DAY_OF_WEEK_LABELS } from "@/modules/identity-access/domain/schedule-conflict";
+import {
+  DAY_OF_WEEK_LABELS,
+  formatJpRangeLabel,
+} from "@/modules/identity-access/domain/schedule-conflict";
 import type { StudentDirectoryItem } from "@/modules/student-registry/domain/demo-students";
 
 interface ClassroomRow {
@@ -45,6 +48,7 @@ interface TeachingScheduleRow {
   assignmentId: string;
   dayOfWeek: number;
   slotNumber: number;
+  slotEnd: number | null;
   startTime: string;
   endTime: string;
   roomName: string | null;
@@ -83,6 +87,7 @@ export const ClassroomsAndAssignmentsPanel = ({
   const [schedAssignmentId, setSchedAssignmentId] = useState("");
   const [schedDayOfWeek, setSchedDayOfWeek] = useState(1);
   const [schedSlotNumber, setSchedSlotNumber] = useState(1);
+  const [schedSlotEnd, setSchedSlotEnd] = useState(1);
   const [schedStartTime, setSchedStartTime] = useState("07:30");
   const [schedEndTime, setSchedEndTime] = useState("09:00");
   const [schedRoomName, setSchedRoomName] = useState("");
@@ -230,6 +235,7 @@ export const ClassroomsAndAssignmentsPanel = ({
         assignmentId: schedAssignmentId,
         dayOfWeek: Number(schedDayOfWeek),
         slotNumber: Number(schedSlotNumber),
+        slotEnd: Number(schedSlotEnd),
         startTime: schedStartTime,
         endTime: schedEndTime,
         roomName: schedRoomName.trim() || null,
@@ -564,15 +570,35 @@ export const ClassroomsAndAssignmentsPanel = ({
           </select>
 
           <select
+            aria-label="Mulai JP ke-"
             value={schedSlotNumber}
-            onChange={(e) => setSchedSlotNumber(Number(e.target.value))}
+            onChange={(e) => {
+              const nextStart = Number(e.target.value);
+              setSchedSlotNumber(nextStart);
+              setSchedSlotEnd((prev) => (prev < nextStart ? nextStart : prev));
+            }}
             className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]"
           >
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((slot) => (
               <option key={slot} value={slot}>
-                Jam ke-{slot}
+                Mulai JP {slot}
               </option>
             ))}
+          </select>
+
+          <select
+            aria-label="Sampai JP ke-"
+            value={schedSlotEnd}
+            onChange={(e) => setSchedSlotEnd(Number(e.target.value))}
+            className="px-3 py-2 text-xs rounded-xl border border-[var(--border-default)] bg-[var(--bg-surface)]"
+          >
+            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+              .filter((slot) => slot >= schedSlotNumber)
+              .map((slot) => (
+                <option key={slot} value={slot}>
+                  Sampai JP {slot}
+                </option>
+              ))}
           </select>
 
           <input
@@ -658,7 +684,9 @@ export const ClassroomsAndAssignmentsPanel = ({
                     <span className="font-mono-tabular">
                       {sch.startTime}–{sch.endTime}
                     </span>
-                    <span className="text-[var(--text-muted)]">• Jam #{sch.slotNumber}</span>
+                    <span className="text-[var(--text-muted)]">
+                      • {formatJpRangeLabel(sch.slotNumber, sch.slotEnd)}
+                    </span>
                     <span>• {sch.teacherName}</span>
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)] mt-0.5">

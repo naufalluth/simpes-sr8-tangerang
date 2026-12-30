@@ -12,7 +12,10 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { DAY_OF_WEEK_LABELS } from "@/modules/identity-access/domain/schedule-conflict";
+import {
+  DAY_OF_WEEK_LABELS,
+  formatJpRangeLabel,
+} from "@/modules/identity-access/domain/schedule-conflict";
 import type { TeacherRealizationRow } from "@/modules/identity-access/domain/teaching-realization";
 
 interface ScheduleItem {
@@ -20,6 +23,7 @@ interface ScheduleItem {
   assignmentId: string;
   dayOfWeek: number;
   slotNumber: number;
+  slotEnd?: number | null;
   startTime: string;
   endTime: string;
   roomName: string | null;
@@ -107,7 +111,7 @@ export default function SchedulesPage() {
 
     const matrixSheetRows = filteredSchedules.map((s) => ({
       Hari: DAY_OF_WEEK_LABELS[s.dayOfWeek] ?? s.dayOfWeek,
-      "Jam Ke": s.slotNumber,
+      "Blok JP": formatJpRangeLabel(s.slotNumber, s.slotEnd),
       "Jam Mulai": s.startTime,
       "Jam Selesai": s.endTime,
       Kelas: s.className,
@@ -119,9 +123,11 @@ export default function SchedulesPage() {
 
     const realizationSheetRows = data.realization.map((r) => ({
       "Nama Guru": r.teacherName,
-      "Slot/Minggu": r.weeklySlotsCount,
+      "Blok/Minggu": r.weeklySlotsCount,
+      "Total JP/Minggu": r.weeklyJpCount,
       "Sesi Terjadwal (s.d. Tanggal)": r.scheduledSessionsCount,
       "Terkonfirmasi (Sesuai Jadwal)": r.confirmedScheduledCount,
+      "JP Terkonfirmasi": r.confirmedJpCount,
       "Pengganti / Tambahan": r.unscheduledBeaconCount,
       "Total Sesi Terkonfirmasi": r.totalConfirmedCount,
       "Realisasi (%)": `${r.realizationPct}%`,
@@ -310,7 +316,7 @@ export default function SchedulesPage() {
                                   <span>Kelas {sch.className}</span>
                                 </div>
                                 <div className="text-[11px] font-medium truncate">
-                                  {sch.subjectName} • Jam #{sch.slotNumber}
+                                  {sch.subjectName} • {formatJpRangeLabel(sch.slotNumber, sch.slotEnd)}
                                 </div>
                                 <div className="text-[11px] text-[var(--text-muted)] truncate">
                                   {sch.teacherName}
@@ -398,13 +404,19 @@ export default function SchedulesPage() {
                         <tr key={r.teacherId} className="hover:bg-[var(--bg-canvas)]/60">
                           <td className="px-4 py-3 font-semibold">{r.teacherName}</td>
                           <td className="px-4 py-3 text-center font-mono-tabular">
-                            {r.weeklySlotsCount}
+                            <div>{r.weeklySlotsCount} blok</div>
+                            <div className="text-[10px] text-[var(--text-muted)]">
+                              {r.weeklyJpCount} JP
+                            </div>
                           </td>
                           <td className="px-4 py-3 text-center font-mono-tabular">
                             {r.scheduledSessionsCount}
                           </td>
                           <td className="px-4 py-3 text-center font-mono-tabular text-[var(--status-present)] font-semibold">
-                            {r.confirmedScheduledCount}
+                            <div>{r.confirmedScheduledCount}</div>
+                            <div className="text-[10px] text-[var(--text-muted)] font-normal">
+                              {r.confirmedJpCount} JP
+                            </div>
                           </td>
                           <td className="px-4 py-3 text-center font-mono-tabular text-[var(--accent)]">
                             {r.unscheduledBeaconCount}

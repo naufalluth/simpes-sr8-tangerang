@@ -157,7 +157,8 @@ export const teachingSchedules = sqliteTable(
       .notNull()
       .references(() => teacherSubjectAssignments.id, { onDelete: "cascade" }),
     dayOfWeek: integer("day_of_week").notNull(), // 1 = Senin .. 6 = Sabtu
-    slotNumber: integer("slot_number").notNull(), // Jam ke-1..N
+    slotNumber: integer("slot_number").notNull(), // Jam ke-1..N (awal blok)
+    slotEnd: integer("slot_end"), // Jam ke-N (akhir blok, opsional; default = slotNumber)
     startTime: text("start_time").notNull(), // "HH:MM"
     endTime: text("end_time").notNull(), // "HH:MM"
     roomName: text("room_name"),

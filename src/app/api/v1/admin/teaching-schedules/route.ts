@@ -22,6 +22,7 @@ const createScheduleSchema = z.object({
   assignmentId: z.string().uuid(),
   dayOfWeek: z.number().int().min(1).max(6),
   slotNumber: z.number().int().min(1).max(12),
+  slotEnd: z.number().int().min(1).max(12).nullable().optional(),
   startTime: z.string().trim(),
   endTime: z.string().trim(),
   roomName: z.string().trim().max(80).nullable().optional(),
@@ -75,6 +76,7 @@ export const GET = async () => {
       assignmentId: teachingSchedules.assignmentId,
       dayOfWeek: teachingSchedules.dayOfWeek,
       slotNumber: teachingSchedules.slotNumber,
+      slotEnd: teachingSchedules.slotEnd,
       startTime: teachingSchedules.startTime,
       endTime: teachingSchedules.endTime,
       roomName: teachingSchedules.roomName,
@@ -121,6 +123,14 @@ export const POST = async (request: Request) => {
   if (!isValidTimeRange(parsed.data.startTime, parsed.data.endTime)) {
     return NextResponse.json(
       { error: "Format jam harus HH:MM dan jam selesai harus lebih besar dari jam mulai." },
+      { status: 400 },
+    );
+  }
+
+  const resolvedSlotEnd = parsed.data.slotEnd ?? parsed.data.slotNumber;
+  if (resolvedSlotEnd < parsed.data.slotNumber) {
+    return NextResponse.json(
+      { error: "Jam selesai (JP) tidak boleh lebih kecil dari jam mulai." },
       { status: 400 },
     );
   }
@@ -220,6 +230,7 @@ export const POST = async (request: Request) => {
       assignmentId: assignment.id,
       dayOfWeek: parsed.data.dayOfWeek,
       slotNumber: parsed.data.slotNumber,
+      slotEnd: resolvedSlotEnd,
       startTime: parsed.data.startTime,
       endTime: parsed.data.endTime,
       roomName: parsed.data.roomName?.trim() || null,
@@ -237,6 +248,7 @@ export const POST = async (request: Request) => {
       assignmentId: assignment.id,
       dayOfWeek: parsed.data.dayOfWeek,
       slotNumber: parsed.data.slotNumber,
+      slotEnd: resolvedSlotEnd,
       startTime: parsed.data.startTime,
       endTime: parsed.data.endTime,
       roomName: parsed.data.roomName?.trim() || null,

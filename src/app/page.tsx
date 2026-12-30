@@ -30,6 +30,7 @@ import type {
   LiveTeachingItem,
   NextUpcomingSlot,
 } from "@/modules/identity-access/domain/live-teaching-beacon";
+import { formatJpRangeLabel } from "@/modules/identity-access/domain/schedule-conflict";
 
 const ACCENT_OPTIONS: Array<{ id: AccentPreset; label: string; hex: string }> = [
   { id: "navy", label: "Navy SR 8", hex: "#1E3A8A" },
@@ -75,6 +76,7 @@ interface DashboardSummary {
     subjectCode: string;
     subjectName: string;
     slotNumber: number;
+    slotEnd?: number | null;
     startTime: string;
     endTime: string;
     roomName: string | null;
@@ -407,7 +409,7 @@ export default function HomePage() {
                           <span>Kelas {sch.className}</span>
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)] mt-0.5">
-                          Jam #{sch.slotNumber} • {sch.teacherName}
+                          {formatJpRangeLabel(sch.slotNumber, sch.slotEnd)} • {sch.teacherName}
                           {sch.roomName ? ` • ${sch.roomName}` : ""}
                         </div>
                       </div>

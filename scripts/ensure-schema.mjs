@@ -51,6 +51,15 @@ try {
   for (const statement of MIGRATIONS) {
     await client.execute(statement);
   }
+
+  // Additive column migration: teaching_schedules.slot_end
+  const tableInfo = await client.execute("PRAGMA table_info(teaching_schedules);");
+  const hasSlotEnd = tableInfo.rows.some((row) => row.name === "slot_end");
+  if (!hasSlotEnd) {
+    await client.execute("ALTER TABLE teaching_schedules ADD COLUMN slot_end integer;");
+    console.log("[db:migrate] Added column teaching_schedules.slot_end");
+  }
+
   console.log(`[db:migrate] OK — ${MIGRATIONS.length} idempotent DDL statements ensured on ${targetLabel}.`);
 } catch (error) {
   console.error("[db:migrate] Failed to ensure schema:", error instanceof Error ? error.message : error);

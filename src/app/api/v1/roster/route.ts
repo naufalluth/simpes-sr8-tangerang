@@ -1,13 +1,16 @@
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, inArray, ne } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { getDb } from "@/db/client";
 import {
   academicYears,
+  attendanceRecords,
+  attendanceSessions,
   classrooms,
   studentEnrollments,
   studentQrCards,
   students,
 } from "@/db/schema";
+import { getJakartaNowParts } from "@/modules/identity-access/domain/schedule-conflict";
 import { canReadStudent } from "@/modules/identity-access/domain/scope-authorizer";
 import { loadUserAuthorizationContext } from "@/modules/identity-access/infrastructure/auth-context-loader";
 import { getAuthenticatedStaffUser } from "@/modules/identity-access/infrastructure/staff-session";
@@ -83,30 +86,59 @@ export const GET = async () => {
       )
       .where(eq(students.status, "ACTIVE"));
 
-    const todayIso = new Date().toISOString().slice(0, 10);
+    const todayIso = getJakartaNowParts(new Date()).isoDate;
 
-    // Strict Data Minimization & Scope Enforcement: only 5 minimal columns returned
-    const scopedRoster = rows
-      .filter((row) =>
-        canReadStudent(
-          authContext,
-          {
-            studentId: row.studentId,
-            classroomId: row.classroomId,
-            gradeLevel: row.gradeLevel,
-            careGroupId: row.careGroupId,
-          },
-          todayIso,
-        ),
-      )
-      .map((row) => ({
-        studentId: row.studentId,
-        qrToken: row.qrToken,
-        shortName: row.shortName,
-        classroomId: row.classroomId,
-        className: row.className,
-        careGroupId: row.careGroupId,
-      }));
+    // Strict Data Minimization & Scope Enforcement: only minimal columns returned
+    const scopedRows = rows.filter((row) =>
+      canReadStudent(
+        authContext,
+        {
+          studentId: row.studentId,
+          classroomId: row.classroomId,
+          gradeLevel: row.gradeLevel,
+          careGroupId: row.careGroupId,
+        },
+        todayIso,
+      ),
+    );
+
+    const dailyStatusMap = new Map<string, string>();
+    const scopedIds = scopedRows.map((r) => r.studentId);
+    if (scopedIds.length > 0) {
+      const dailyRows = await db
+        .select({
+          studentId: attendanceRecords.studentId,
+          status: attendanceRecords.status,
+        })
+        .from(attendanceRecords)
+        .innerJoin(attendanceSessions, eq(attendanceSessions.id, attendanceRecords.sessionId))
+        .where(
+          and(
+            eq(attendanceRecords.attendanceDate, todayIso),
+            eq(attendanceRecords.sessionType, "DAILY_IN"),
+            eq(attendanceRecords.recordState, "ACTIVE"),
+            ne(attendanceSessions.syncStatus, "VOIDED"),
+            inArray(attendanceRecords.studentId, scopedIds),
+          ),
+        )
+        .orderBy(desc(attendanceRecords.scannedAt));
+
+      for (const d of dailyRows) {
+        if (!dailyStatusMap.has(d.studentId)) {
+          dailyStatusMap.set(d.studentId, d.status);
+        }
+      }
+    }
+
+    const scopedRoster = scopedRows.map((row) => ({
+      studentId: row.studentId,
+      qrToken: row.qrToken,
+      shortName: row.shortName,
+      classroomId: row.classroomId,
+      className: row.className,
+      careGroupId: row.careGroupId,
+      todayDailyStatus: dailyStatusMap.get(row.studentId) ?? null,
+    }));
 
     return NextResponse.json({
       mode: "live",

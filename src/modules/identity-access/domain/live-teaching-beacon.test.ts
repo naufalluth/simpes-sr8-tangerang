@@ -123,4 +123,26 @@ describe("resolveLiveTeachingBeacons", () => {
     expect(result.activeClasses[0].className).toBe("VIII-A");
     expect(result.nextUpcomingSlot).toBeNull();
   });
+
+  it("formats multi-period JP block label on active scheduled slot", () => {
+    const now = new Date("2026-12-29T01:30:00.000Z"); // 08:30 WIB
+    const blockSchedule: TodayScheduleInput = {
+      ...scheduleSlot1,
+      slotNumber: 1,
+      slotEnd: 3,
+      startTime: "07:30",
+      endTime: "09:45",
+    };
+
+    const result = resolveLiveTeachingBeacons({
+      now,
+      currentTimeHHMM: "08:30",
+      schedulesToday: [blockSchedule],
+      subjectSessionsToday: [],
+    });
+
+    expect(result.activeClasses).toHaveLength(1);
+    expect(result.activeClasses[0].timeRangeLabel).toBe("JP 1–3 (07:30–09:45)");
+    expect(result.activeClasses[0].slotEnd).toBe(3);
+  });
 });

@@ -81,10 +81,49 @@ describe("teaching-realization domain helpers", () => {
 
     expect(rows[1].teacherName).toBe("Budi Santoso");
     expect(rows[1].weeklySlotsCount).toBe(1);
+    expect(rows[1].weeklyJpCount).toBe(1);
     expect(rows[1].scheduledSessionsCount).toBe(3);
     expect(rows[1].confirmedScheduledCount).toBe(1);
+    expect(rows[1].confirmedJpCount).toBe(2);
     expect(rows[1].unscheduledBeaconCount).toBe(1);
     expect(rows[1].totalConfirmedCount).toBe(2);
     expect(rows[1].realizationPct).toBe(33);
+  });
+
+  it("counts a multi-period JP block (1-3) as 1 session and 3 JP", () => {
+    const rows = computeTeachingRealization({
+      year: 2026,
+      month1To12: 12,
+      upToIsoDate: "2026-12-15",
+      schedules: [
+        {
+          scheduleId: "sch-block",
+          teacherId: "t-bio",
+          teacherName: "Dewi Lestari",
+          classroomId: "cls-10-1",
+          subjectId: "sub-bio",
+          dayOfWeek: 2, // Tuesday
+          slotNumber: 1,
+          slotEnd: 3,
+        },
+      ],
+      subjectSessions: [
+        {
+          sessionId: "ses-bio-1",
+          sessionDate: "2026-12-01",
+          conductorId: "t-bio",
+          conductorName: "Dewi Lestari",
+          classroomId: "cls-10-1",
+          subjectId: "sub-bio",
+          sessionSlot: 1,
+        },
+      ],
+    });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0].weeklySlotsCount).toBe(1);
+    expect(rows[0].weeklyJpCount).toBe(3);
+    expect(rows[0].confirmedScheduledCount).toBe(1);
+    expect(rows[0].confirmedJpCount).toBe(3);
   });
 });

@@ -15,6 +15,32 @@ export const isValidTimeRange = (startTime: string, endTime: string): boolean =>
   isValidTimeHHMM(startTime) && isValidTimeHHMM(endTime) && endTime > startTime;
 
 /**
+ * Formats a lesson block JP range label: e.g. (1, 3) -> "JP 1–3", (2, 2) -> "JP 2", (4, null) -> "JP 4".
+ */
+export const formatJpRangeLabel = (
+  slotNumber: number,
+  slotEnd?: number | null,
+): string => {
+  if (slotEnd && slotEnd > slotNumber) {
+    return `JP ${slotNumber}–${slotEnd}`;
+  }
+  return `JP ${slotNumber}`;
+};
+
+/**
+ * Computes how many JP (Jam Pelajaran) a schedule block spans.
+ */
+export const getJpCount = (
+  slotNumber: number,
+  slotEnd?: number | null,
+): number => {
+  if (slotEnd && slotEnd >= slotNumber) {
+    return slotEnd - slotNumber + 1;
+  }
+  return 1;
+};
+
+/**
  * Half-open interval overlap check: [startA, endA) vs [startB, endB).
  * Adjacent slots (e.g. 07:30-09:00 and 09:00-10:30) do NOT overlap.
  */

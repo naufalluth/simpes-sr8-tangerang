@@ -1,8 +1,14 @@
-import { describe, expect, it } from "vitest";
+import {
+  describe,
+  expect,
+  it,
+} from "vitest";
 import {
   detectScheduleConflict,
+  formatJpRangeLabel,
   formatWibTime,
   getJakartaNowParts,
+  getJpCount,
   isValidTimeHHMM,
   isValidTimeRange,
   timesOverlap,
@@ -119,5 +125,17 @@ describe("schedule-conflict domain helpers", () => {
     expect(jakarta.timeHHMM).toBe("16:39");
     expect(jakarta.displayLabel).toContain("16:39 WIB");
     expect(formatWibTime(utcDate)).toBe("16:39 WIB");
+  });
+
+  it("formats JP range labels and computes JP counts accurately", () => {
+    expect(formatJpRangeLabel(1, 3)).toBe("JP 1–3");
+    expect(formatJpRangeLabel(2, 2)).toBe("JP 2");
+    expect(formatJpRangeLabel(4, null)).toBe("JP 4");
+    expect(formatJpRangeLabel(5, 2)).toBe("JP 5");
+
+    expect(getJpCount(1, 3)).toBe(3);
+    expect(getJpCount(2, null)).toBe(1);
+    expect(getJpCount(5, 2)).toBe(1);
+    expect(getJpCount(3, 3)).toBe(1);
   });
 });

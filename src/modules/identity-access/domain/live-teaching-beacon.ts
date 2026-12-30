@@ -1,4 +1,4 @@
-import { formatWibTime } from "./schedule-conflict";
+import { formatJpRangeLabel, formatWibTime } from "./schedule-conflict";
 
 export type LiveBeaconStatus =
   | "ACTIVE_BEACON"
@@ -17,6 +17,7 @@ export interface TodayScheduleInput {
   subjectName: string;
   dayOfWeek: number;
   slotNumber: number;
+  slotEnd?: number | null;
   startTime: string;
   endTime: string;
   roomName: string | null;
@@ -49,6 +50,7 @@ export interface LiveTeachingItem {
   subjectCode: string;
   subjectName: string;
   slotNumber: number;
+  slotEnd?: number | null;
   startTime: string | null;
   endTime: string | null;
   timeRangeLabel: string;
@@ -65,6 +67,7 @@ export interface NextUpcomingSlot {
   subjectCode: string;
   subjectName: string;
   slotNumber: number;
+  slotEnd?: number | null;
   startTime: string;
   endTime: string;
   roomName: string | null;
@@ -130,9 +133,10 @@ export const resolveLiveTeachingBeacons = (params: {
         subjectCode: schedule.subjectCode,
         subjectName: schedule.subjectName,
         slotNumber: schedule.slotNumber,
+        slotEnd: schedule.slotEnd ?? null,
         startTime: schedule.startTime,
         endTime: schedule.endTime,
-        timeRangeLabel: `Jam #${schedule.slotNumber} (${schedule.startTime}–${schedule.endTime})`,
+        timeRangeLabel: `${formatJpRangeLabel(schedule.slotNumber, schedule.slotEnd)} (${schedule.startTime}–${schedule.endTime})`,
         roomName: schedule.roomName,
         beaconStatus: "ACTIVE_BEACON",
         beaconAtWib: formatWibTime(latestMatch.serverSyncedAt),
@@ -151,9 +155,10 @@ export const resolveLiveTeachingBeacons = (params: {
         subjectCode: schedule.subjectCode,
         subjectName: schedule.subjectName,
         slotNumber: schedule.slotNumber,
+        slotEnd: schedule.slotEnd ?? null,
         startTime: schedule.startTime,
         endTime: schedule.endTime,
-        timeRangeLabel: `Jam #${schedule.slotNumber} (${schedule.startTime}–${schedule.endTime})`,
+        timeRangeLabel: `${formatJpRangeLabel(schedule.slotNumber, schedule.slotEnd)} (${schedule.startTime}–${schedule.endTime})`,
         roomName: schedule.roomName,
         beaconStatus: "SCHEDULED_PENDING",
         beaconAtWib: null,
@@ -184,9 +189,10 @@ export const resolveLiveTeachingBeacons = (params: {
       subjectCode: ses.subjectCode,
       subjectName: ses.subjectName,
       slotNumber: ses.sessionSlot,
+      slotEnd: null,
       startTime: null,
       endTime: null,
-      timeRangeLabel: `Jam #${ses.sessionSlot} • Absen ${wib}`,
+      timeRangeLabel: `JP ${ses.sessionSlot} • Absen ${wib}`,
       roomName: null,
       beaconStatus: "UNSCHEDULED_BEACON",
       beaconAtWib: wib,
@@ -217,6 +223,7 @@ export const resolveLiveTeachingBeacons = (params: {
         subjectCode: upcoming[0].subjectCode,
         subjectName: upcoming[0].subjectName,
         slotNumber: upcoming[0].slotNumber,
+        slotEnd: upcoming[0].slotEnd ?? null,
         startTime: upcoming[0].startTime,
         endTime: upcoming[0].endTime,
         roomName: upcoming[0].roomName,

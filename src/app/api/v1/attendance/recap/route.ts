@@ -12,6 +12,11 @@ import {
   users,
 } from "@/db/schema";
 import {
+  detectDailySubjectAnomalies,
+  type AttendanceAnomalyItem,
+  type AttendanceRecordComparable,
+} from "@/modules/attendance/domain/attendance-anomaly";
+import {
   resolveRecapDateRange,
   type RecapPeriod,
 } from "@/modules/attendance/domain/recap-period";
@@ -155,6 +160,9 @@ export const GET = async (request: Request) => {
         totalRecorded: 0,
         attendancePct: null as number | null,
         needsAttention: false,
+        truancyCount: 0,
+        lateEntryCount: 0,
+        anomalies: [] as AttendanceAnomalyItem[],
         details: [] as Array<{
           date: string;
           sessionType: string;
@@ -166,6 +174,8 @@ export const GET = async (request: Request) => {
       },
     ]),
   );
+
+  const recordsForAnomaly = new Map<string, AttendanceRecordComparable[]>();
 
   if (targetIds.length > 0) {
     const conditions = [
@@ -226,6 +236,20 @@ export const GET = async (request: Request) => {
           break;
       }
 
+      if (sessionType === "ALL") {
+        let bucket = recordsForAnomaly.get(rec.studentId);
+        if (!bucket) {
+          bucket = [];
+          recordsForAnomaly.set(rec.studentId, bucket);
+        }
+        bucket.push({
+          date: rec.date,
+          sessionType: rec.sessionType,
+          status: rec.status,
+          subjectCode: rec.subjectCode,
+        });
+      }
+
       if (target.details.length < 30) {
         target.details.push({
           date: rec.date,
@@ -247,13 +271,28 @@ export const GET = async (request: Request) => {
   let sumAbsent = 0;
   let sumTotal = 0;
   let attentionCount = 0;
+  let truancyAnomaliesCount = 0;
+  let lateEntryAnomaliesCount = 0;
 
   const rows = Array.from(rowMap.values()).map((r) => {
+    const anomalies =
+      sessionType === "ALL"
+        ? detectDailySubjectAnomalies(recordsForAnomaly.get(r.studentId) ?? [])
+        : [];
+    const truancyCount = anomalies.filter((a) => a.kind === "TRUANCY_SUSPECTED").length;
+    const lateEntryCount = anomalies.filter(
+      (a) =>
+        a.kind === "LATE_ENTRY_AFTER_ABSENT" || a.kind === "RETURNED_FROM_EXCUSED",
+    ).length;
+
+    r.anomalies = anomalies;
+    r.truancyCount = truancyCount;
+    r.lateEntryCount = lateEntryCount;
     r.attendancePct =
       r.totalRecorded > 0
         ? Math.round(((r.present + r.late) / r.totalRecorded) * 100)
         : null;
-    r.needsAttention = r.absent >= 1 || r.late >= 2;
+    r.needsAttention = r.absent >= 1 || r.late >= 2 || truancyCount > 0;
 
     sumPresent += r.present;
     sumLate += r.late;
@@ -263,6 +302,8 @@ export const GET = async (request: Request) => {
     sumAbsent += r.absent;
     sumTotal += r.totalRecorded;
     if (r.needsAttention) attentionCount += 1;
+    truancyAnomaliesCount += truancyCount;
+    lateEntryAnomaliesCount += lateEntryCount;
 
     return r;
   });
@@ -300,6 +341,8 @@ export const GET = async (request: Request) => {
       totalRecorded: sumTotal,
       attendanceRatePct,
       attentionCount,
+      truancyAnomaliesCount,
+      lateEntryAnomaliesCount,
     },
     rows,
   });

@@ -3,6 +3,7 @@
 import {
   AlertTriangle,
   ArrowUpDown,
+  Clock,
   ExternalLink,
   FileDown,
   LayoutGrid,
@@ -17,6 +18,7 @@ import { AnimatePresence, motion } from "motion/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import type { AttendanceAnomalyItem } from "@/modules/attendance/domain/attendance-anomaly";
 import type {
   AcademicYearRange,
   RecapPeriod,
@@ -51,6 +53,9 @@ interface RecapStudentRow {
   totalRecorded: number;
   attendancePct: number | null;
   needsAttention: boolean;
+  truancyCount?: number;
+  lateEntryCount?: number;
+  anomalies?: AttendanceAnomalyItem[];
   details: RecapDetail[];
 }
 
@@ -77,6 +82,8 @@ interface RecapResponse {
     totalRecorded: number;
     attendanceRatePct: number | null;
     attentionCount: number;
+    truancyAnomaliesCount?: number;
+    lateEntryAnomaliesCount?: number;
   };
   rows: RecapStudentRow[];
 }
@@ -507,6 +514,18 @@ export const QuickRecapPanel = () => {
           <span>
             A: <strong className="text-[var(--status-absent)]">{summary?.absent ?? 0}</strong>
           </span>
+          {(summary?.truancyAnomaliesCount ?? 0) > 0 ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 font-sans font-semibold">
+              <AlertTriangle className="w-3 h-3" />
+              {summary?.truancyAnomaliesCount} Indikasi Bolos
+            </span>
+          ) : null}
+          {(summary?.lateEntryAnomaliesCount ?? 0) > 0 ? (
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-sans font-semibold">
+              <Clock className="w-3 h-3" />
+              {summary?.lateEntryAnomaliesCount} Masuk Menyusul
+            </span>
+          ) : null}
         </div>
       </section>
 
@@ -590,10 +609,20 @@ export const QuickRecapPanel = () => {
                       className="hover:bg-[var(--bg-canvas)]/70 cursor-pointer"
                     >
                       <td className="px-3.5 py-2.5">
-                        <div className="font-semibold flex items-center gap-1.5">
+                        <div className="font-semibold flex flex-wrap items-center gap-1.5">
                           <span>{row.fullName}</span>
                           {row.needsAttention ? (
                             <AlertTriangle className="w-3 h-3 text-rose-500 shrink-0" />
+                          ) : null}
+                          {(row.truancyCount ?? 0) > 0 ? (
+                            <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">
+                              Indikasi Bolos
+                            </span>
+                          ) : null}
+                          {(row.lateEntryCount ?? 0) > 0 ? (
+                            <span className="px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-semibold">
+                              Masuk Menyusul
+                            </span>
                           ) : null}
                         </div>
                         <div className="text-[10px] font-mono-tabular text-[var(--text-muted)]">
@@ -642,10 +671,20 @@ export const QuickRecapPanel = () => {
             >
               <div className="flex items-center justify-between gap-2">
                 <div className="min-w-0">
-                  <div className="font-bold text-sm truncate flex items-center gap-1.5">
+                  <div className="font-bold text-sm truncate flex flex-wrap items-center gap-1.5">
                     <span>{row.fullName}</span>
                     {row.needsAttention ? (
                       <AlertTriangle className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                    ) : null}
+                    {(row.truancyCount ?? 0) > 0 ? (
+                      <span className="px-1.5 py-0.5 rounded-full bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">
+                        Indikasi Bolos
+                      </span>
+                    ) : null}
+                    {(row.lateEntryCount ?? 0) > 0 ? (
+                      <span className="px-1.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 text-[10px] font-semibold">
+                        Masuk Menyusul
+                      </span>
                     ) : null}
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)] font-mono-tabular">
@@ -735,6 +774,39 @@ export const QuickRecapPanel = () => {
                   <X className="w-4 h-4" />
                 </button>
               </div>
+
+              {selectedStudent.anomalies && selectedStudent.anomalies.length > 0 ? (
+                <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 space-y-2 text-xs">
+                  <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                    <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                    <span>Deteksi Anomali Harian vs Mapel</span>
+                  </div>
+                  <div className="space-y-1.5">
+                    {selectedStudent.anomalies.map((anomaly, idx) => (
+                      <div
+                        key={`${anomaly.date}-${anomaly.kind}-${idx}`}
+                        className="rounded-xl bg-[var(--bg-surface)]/80 border border-[var(--border-default)] p-2"
+                      >
+                        <div className="flex items-center justify-between gap-2 font-semibold">
+                          <span className="font-mono-tabular">{anomaly.date}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
+                              anomaly.kind === "TRUANCY_SUSPECTED"
+                                ? "bg-rose-500/15 text-rose-700 dark:text-rose-300"
+                                : "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                            }`}
+                          >
+                            {anomaly.label}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                          {anomaly.hint}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
 
               {selectedStudent.details.length === 0 ? (
                 <p className="text-xs text-[var(--text-muted)] py-6 text-center">

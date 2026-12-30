@@ -77,6 +77,7 @@ export const GET = async (request: Request) => {
         assignmentId: teachingSchedules.assignmentId,
         dayOfWeek: teachingSchedules.dayOfWeek,
         slotNumber: teachingSchedules.slotNumber,
+        slotEnd: teachingSchedules.slotEnd,
         startTime: teachingSchedules.startTime,
         endTime: teachingSchedules.endTime,
         roomName: teachingSchedules.roomName,
